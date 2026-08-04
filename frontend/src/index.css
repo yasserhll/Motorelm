@@ -1,0 +1,218 @@
+@import "tailwindcss";
+
+/* ─── Design tokens ─────────────────────────────────── */
+:root {
+  --deep:    #050605;
+  --surface: #0c0f0c;
+  --lift:    #141814;
+  --border:  #1c221c;
+  --accent:  #2edd0e;
+  --accent-rgb: 46, 221, 14;
+  --text:    #edf2ed;
+  --dim:     #7a8f7a;
+  --muted:   #384838;
+}
+
+/* ─── Reset ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; overflow-x: hidden; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--deep);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+#root { min-height: 100vh; }
+
+/* ─── Typography utilities ─────────────────────────── */
+.font-display {
+  font-family: Impact, 'Arial Black', Haettenschweiler, 'Arial Narrow Bold', sans-serif;
+}
+
+.eyebrow {
+  font-family: Impact, 'Arial Black', sans-serif;
+  font-size: 0.625rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.display-xl {
+  font-family: Impact, 'Arial Black', Haettenschweiler, sans-serif;
+  font-size: clamp(3.5rem, 10vw, 7rem);
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+}
+
+.display-lg {
+  font-family: Impact, 'Arial Black', Haettenschweiler, sans-serif;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+}
+
+/* ─── Buttons ───────────────────────────────────────── */
+.btn-primary,
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: Impact, 'Arial Black', sans-serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 0.85rem 2rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--deep);
+  border: 1px solid transparent;
+}
+
+.btn-primary:hover {
+  background: #39f518;
+  box-shadow: 0 0 0 1px var(--accent), 0 6px 24px rgba(var(--accent-rgb), 0.22);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.btn-outline:hover {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+
+/* ─── Cards ─────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  transition: transform 0.4s cubic-bezier(0.25, 0.1, 0.25, 1),
+              background 0.3s ease;
+}
+
+.card:hover { transform: translateY(-4px); background: var(--lift); }
+
+/* ─── Scrollbar ─────────────────────────────────────── */
+::-webkit-scrollbar              { width: 5px; }
+::-webkit-scrollbar-track        { background: var(--deep); }
+::-webkit-scrollbar-thumb        { background: var(--muted); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover  { background: var(--dim); }
+
+/* ═══════════════════════════════════════════════════════
+   ANIMATIONS — premium, cinematic, intentional
+   ═══════════════════════════════════════════════════════ */
+
+/* Hero background — slow Ken Burns effect (Ducati/BMW style) */
+@keyframes heroZoom {
+  from { transform: scale(1.07); }
+  to   { transform: scale(1); }
+}
+
+/* Clean fade-up for hero content */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(22px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Navbar drop-in */
+@keyframes navDrop {
+  from { opacity: 0; transform: translateY(-100%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Hero entrance stagger ─────────────────────────── */
+.hero-bg { animation: heroZoom 9s cubic-bezier(0.25, 0.1, 0.25, 1) both; }
+
+/* Split-hero image panel — gentle float */
+@keyframes heroFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-14px); }
+}
+.hero-image-wrap {
+  animation: heroFloat 6.5s ease-in-out infinite;
+}
+
+.h-e1 { opacity: 0; animation: fadeUp 0.9s cubic-bezier(0.25,0.1,0.25,1) 0.2s forwards; }
+.h-e2 { opacity: 0; animation: fadeUp 0.9s cubic-bezier(0.25,0.1,0.25,1) 0.4s forwards; }
+.h-e3 { opacity: 0; animation: fadeUp 0.9s cubic-bezier(0.25,0.1,0.25,1) 0.6s forwards; }
+.h-e4 { opacity: 0; animation: fadeUp 0.9s cubic-bezier(0.25,0.1,0.25,1) 0.8s forwards; }
+.h-e5 { opacity: 0; animation: fadeUp 0.9s cubic-bezier(0.25,0.1,0.25,1) 1.0s forwards; }
+
+/* ─── Scroll reveal ─────────────────────────────────── */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.85s cubic-bezier(0.25, 0.1, 0.25, 1),
+              transform 0.85s cubic-bezier(0.25, 0.1, 0.25, 1);
+  will-change: opacity, transform;
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Stagger container */
+[data-stagger] > * {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s ease,
+              transform 0.7s ease;
+  will-change: opacity, transform;
+}
+
+[data-stagger].is-visible > *:nth-child(1) { opacity:1; transform:none; transition-delay:  0ms; }
+[data-stagger].is-visible > *:nth-child(2) { opacity:1; transform:none; transition-delay: 90ms; }
+[data-stagger].is-visible > *:nth-child(3) { opacity:1; transform:none; transition-delay:180ms; }
+[data-stagger].is-visible > *:nth-child(4) { opacity:1; transform:none; transition-delay:270ms; }
+[data-stagger].is-visible > *:nth-child(5) { opacity:1; transform:none; transition-delay:360ms; }
+[data-stagger].is-visible > *:nth-child(6) { opacity:1; transform:none; transition-delay:450ms; }
+[data-stagger].is-visible > *:nth-child(7) { opacity:1; transform:none; transition-delay:540ms; }
+[data-stagger].is-visible > *:nth-child(8) { opacity:1; transform:none; transition-delay:630ms; }
+
+/* ─── Admin sidebar (off-canvas on mobile/tablet) ────── */
+.admin-sidebar {
+  transform: translateX(-100%);
+  transition: transform 0.25s cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+.admin-sidebar.open { transform: translateX(0); }
+
+@media (min-width: 1024px) {
+  .admin-sidebar { transform: translateX(0) !important; }
+}
+
+/* ─── Reduced motion ────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  [data-reveal],
+  [data-stagger] > *,
+  .hero-bg,
+  .hero-image-wrap,
+  .h-e1, .h-e2, .h-e3, .h-e4, .h-e5 {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

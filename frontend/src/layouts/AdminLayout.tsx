@@ -1,0 +1,141 @@
+import { useState, useEffect } from 'react';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { LayoutDashboard, Package, FolderOpen, Settings, MessageSquare, LogOut, ExternalLink, Menu, X } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import Logo from '../components/Logo';
+
+const adminNav = [
+  { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Tableau de bord' },
+  { to: '/admin/products',  icon: Package,         label: 'Produits' },
+  { to: '/admin/categories',icon: FolderOpen,       label: 'Catégories' },
+  { to: '/admin/services',  icon: Settings,         label: 'Services' },
+  { to: '/admin/messages',  icon: MessageSquare,    label: 'Messages' },
+];
+
+export default function AdminLayout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => { setMenuOpen(false); }, [location.pathname]);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/admin/login');
+  };
+
+  return (
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--deep)' }}>
+      {/* Mobile top bar */}
+      <div
+        className="lg:hidden"
+        style={{
+          position: 'fixed', top: 0, left: 0, right: 0, zIndex: 60,
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '0.85rem 1.25rem', background: 'var(--surface)', borderBottom: '1px solid var(--border)',
+        }}
+      >
+        <Logo size="sm" />
+        <button
+          onClick={() => setMenuOpen(o => !o)}
+          aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+          style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: '0.4rem' }}
+        >
+          {menuOpen ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </div>
+
+      {/* Mobile backdrop */}
+      {menuOpen && (
+        <div
+          className="lg:hidden"
+          onClick={() => setMenuOpen(false)}
+          style={{ position: 'fixed', inset: 0, zIndex: 45, background: 'rgba(0,0,0,0.6)' }}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`admin-sidebar${menuOpen ? ' open' : ''}`}
+        style={{
+          width: '15.5rem', maxWidth: '80vw', position: 'fixed', top: 0, bottom: 0, left: 0, zIndex: 50,
+          display: 'flex', flexDirection: 'column',
+          background: 'var(--surface)', borderRight: '1px solid var(--border)',
+        }}
+      >
+        <div style={{ padding: '1.25rem 1.25rem', borderBottom: '1px solid var(--border)' }}>
+          <Logo size="sm" />
+          <span className="eyebrow" style={{ display: 'block', marginTop: '0.85rem', marginBottom: 0 }}>Espace Admin</span>
+        </div>
+
+        <nav style={{ flex: 1, padding: '1rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '0.15rem', overflowY: 'auto' }}>
+          {adminNav.map(({ to, icon: Icon, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              onClick={() => setMenuOpen(false)}
+              style={({ isActive }) => ({
+                display: 'flex', alignItems: 'center', gap: '0.75rem',
+                padding: '0.65rem 0.85rem', fontSize: '0.83rem', textDecoration: 'none',
+                transition: 'all 0.2s ease',
+                color: isActive ? 'var(--accent)' : 'var(--dim)',
+                background: isActive ? 'rgba(46,221,14,0.08)' : 'transparent',
+                fontWeight: isActive ? 600 : 400,
+                borderLeft: isActive ? '2px solid var(--accent)' : '2px solid transparent',
+              })}
+            >
+              <Icon size={16} />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div style={{ padding: '1rem 0.75rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+          <a
+            href="/"
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setMenuOpen(false)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.65rem 0.85rem',
+              fontSize: '0.83rem', textDecoration: 'none', color: 'var(--dim)', transition: 'color 0.2s ease',
+            }}
+            onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = 'var(--text)')}
+            onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--dim)')}
+          >
+            <ExternalLink size={16} />
+            Voir le site
+          </a>
+          <button
+            onClick={handleLogout}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.65rem 0.85rem',
+              fontSize: '0.83rem', color: 'var(--dim)', background: 'transparent', border: 'none',
+              cursor: 'pointer', transition: 'color 0.2s ease', width: '100%', textAlign: 'left',
+            }}
+            onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#f87171')}
+            onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--dim)')}
+          >
+            <LogOut size={16} />
+            Déconnexion
+          </button>
+        </div>
+
+        {user && (
+          <div style={{ padding: '1rem 1.25rem', borderTop: '1px solid var(--border)' }}>
+            <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text)' }}>{user.name}</p>
+            <p style={{ fontSize: '0.7rem', color: 'var(--muted)', marginTop: '0.1rem' }}>{user.email}</p>
+          </div>
+        )}
+      </aside>
+
+      {/* Main content */}
+      <div className="lg:ml-[15.5rem]" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, paddingTop: '3.75rem' }}>
+        <main style={{ flex: 1, padding: '1.5rem', overflowY: 'auto', overflowX: 'hidden' }}>
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
