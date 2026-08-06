@@ -61,7 +61,7 @@ export default function Products() {
 
       {/* ── Header ── */}
       <div style={{ padding: '9.5rem 2rem 3.5rem', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-[1600px] mx-auto">
           <span className="eyebrow">Catalogue</span>
           <h1 className="display-lg" style={{ color: 'var(--text)' }}>Nos Produits</h1>
           <p style={{ fontSize: '0.9rem', color: 'var(--dim)', marginTop: '0.6rem' }}>
@@ -70,7 +70,7 @@ export default function Products() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto" style={{ padding: '3rem 2rem' }}>
+      <div className="max-w-[1600px] mx-auto" style={{ padding: '3rem 2rem' }}>
 
         {/* Filters */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '3rem' }} className="sm:flex-row">
@@ -218,7 +218,7 @@ export default function Products() {
             </div>
 
             {/* Pagination */}
-            {products && products.last_page > 1 && (
+            {products && products.data.length > 0 && (
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', marginTop: '3rem' }}>
                 <button
                   disabled={page <= 1}

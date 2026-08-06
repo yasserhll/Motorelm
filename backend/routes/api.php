@@ -24,6 +24,11 @@ Route::prefix('v1')->middleware(['throttle:60,1'])->group(function () {
     Route::get('/products/{slug}', [ProductController::class, 'show'])
         ->where('slug', '[a-z0-9\-]+');
 
+    // Quote PDF: stricter limit — generation is heavier than a plain read
+    Route::get('/products/{slug}/devis', [ProductController::class, 'quote'])
+        ->where('slug', '[a-z0-9\-]+')
+        ->middleware('throttle:20,10');
+
     Route::get('/services', [ServiceController::class, 'index']);
 
     // Contact: strict rate limit — 5 messages per 10 minutes per IP (anti-spam)
@@ -34,9 +39,9 @@ Route::prefix('v1')->middleware(['throttle:60,1'])->group(function () {
 // ─── Admin ─────────────────────────────────────────────────────────────────────
 Route::prefix('admin')->group(function () {
 
-    // Login: max 10 attempts per 15 minutes per IP (brute-force protection)
+    // Login: max 15 attempts per 5 minutes per IP (brute-force protection)
     Route::post('/login', [AuthController::class, 'login'])
-        ->middleware('throttle:10,15');
+        ->middleware('throttle:15,5');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);

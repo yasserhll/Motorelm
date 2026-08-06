@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class ProductController extends Controller
 {
@@ -58,5 +60,33 @@ class ProductController extends Controller
             ->get();
 
         return response()->json($products);
+    }
+
+    public function quote(string $slug): Response
+    {
+        $product = Product::with('category')
+            ->where('slug', $slug)
+            ->where('is_available', true)
+            ->firstOrFail();
+
+        $validityDays = 15;
+
+        $pdf = Pdf::loadView('pdf.devis', [
+            'product'      => $product,
+            'logoPath'     => public_path('images/logo.png'),
+            'quoteNumber'  => 'DEV-' . now()->format('Ymd') . '-' . str_pad((string) $product->id, 4, '0', STR_PAD_LEFT),
+            'date'         => now()->format('d/m/Y'),
+            'validUntil'   => now()->addDays($validityDays)->format('d/m/Y'),
+            'validityDays' => $validityDays,
+            'company'      => [
+                'address' => 'N17, Av. Bir Anzarane, Hay Riad 1, Ben Guerir 43150, Maroc',
+                'phone'   => '+212 617 001 149',
+                'email'   => 'contact@motorelm.ma',
+            ],
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'devis-' . $product->slug . '.pdf';
+
+        return $pdf->download($filename);
     }
 }

@@ -26,7 +26,7 @@ const socialLinks = [
 export default function Footer() {
   return (
     <footer style={{ background: 'var(--surface)', borderTop: '1px solid var(--border)' }}>
-      <div className="max-w-7xl mx-auto" style={{ padding: '4.5rem 2rem 2.5rem' }}>
+      <div className="max-w-[1600px] mx-auto" style={{ padding: '4.5rem 2rem 2.5rem' }}>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr]" style={{ gap: '2.5rem' }}>
 

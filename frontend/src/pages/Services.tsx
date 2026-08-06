@@ -28,7 +28,7 @@ export default function Services() {
 
       {/* ── Header ── */}
       <div style={{ padding: '9.5rem 2rem 4rem', textAlign: 'center', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-[1600px] mx-auto">
           <span className="eyebrow" style={{ display: 'block', textAlign: 'center' }}>Ce que nous faisons</span>
           <h1 className="display-lg" style={{ color: 'var(--text)' }}>Nos Services</h1>
           <p style={{ fontSize: '0.9rem', color: 'var(--dim)', maxWidth: '30rem', margin: '0.75rem auto 0', lineHeight: 1.7 }}>
@@ -37,7 +37,7 @@ export default function Services() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto" style={{ padding: '5rem 2rem' }}>
+      <div className="max-w-[1600px] mx-auto" style={{ padding: '5rem 2rem' }}>
         <div data-stagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3" style={{ gap: '1px' }}>
           {services.map((service, i) => {
             const Icon = ICON_MAP[service.icon ?? ''] ?? Wrench;

@@ -32,13 +32,16 @@ class Product extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        return $this->image ? asset('storage/' . $this->image) : null;
+        // Relative path, not an absolute host-bound URL (e.g. asset()) — the
+        // frontend proxies /storage to the API, so this works from any device
+        // that can reach the frontend, regardless of the API's own host/IP.
+        return $this->image ? '/storage/' . $this->image : null;
     }
 
     public function getImageUrlsAttribute(): array
     {
         return collect($this->images ?? [])
-            ->map(fn($path) => asset('storage/' . $path))
+            ->map(fn($path) => '/storage/' . $path)
             ->values()
             ->all();
     }

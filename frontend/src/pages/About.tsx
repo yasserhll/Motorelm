@@ -18,7 +18,7 @@ export default function About() {
 
       {/* ── Header ── */}
       <section style={{ padding: '9.5rem 2rem 4.5rem', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
-        <div className="max-w-7xl mx-auto" style={{ textAlign: 'center' }}>
+        <div className="max-w-[1600px] mx-auto" style={{ textAlign: 'center' }}>
           <span className="eyebrow" style={{ display: 'block', textAlign: 'center' }}>Notre Histoire</span>
           <h1 className="display-xl" style={{ color: 'var(--text)' }}>
             À PROPOS DE<br /><span style={{ color: 'var(--accent)' }}>MOTORELM</span>
@@ -33,7 +33,7 @@ export default function About() {
 
       {/* ── Story + Image ── */}
       <section style={{ padding: '7rem 0' }}>
-        <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem' }}>
+        <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
           <div className="grid grid-cols-1 lg:grid-cols-2" style={{ gap: '4rem', alignItems: 'center' }}>
             <div data-reveal style={{ aspectRatio: '4/3', overflow: 'hidden', border: '1px solid var(--border)' }}>
               <img src={storeImg} alt="Notre magasin" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -77,7 +77,7 @@ export default function About() {
 
       {/* ── Values ── */}
       <section style={{ padding: '6.5rem 0', background: 'var(--surface)', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
-        <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem' }}>
+        <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
           <div data-reveal style={{ textAlign: 'center', marginBottom: '3rem' }}>
             <span className="eyebrow" style={{ display: 'block', textAlign: 'center' }}>Ce qui nous définit</span>
             <h2 className="display-lg" style={{ color: 'var(--text)' }}>Nos Valeurs</h2>
@@ -101,7 +101,7 @@ export default function About() {
 
       {/* ── CTA ── */}
       <section style={{ padding: '6rem 0', textAlign: 'center' }}>
-        <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem' }}>
+        <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
           <div data-reveal>
             <h2 className="display-lg" style={{ color: 'var(--text)', marginBottom: '0.75rem' }}>Venez nous rendre visite</h2>
             <p style={{ fontSize: '0.9rem', color: 'var(--dim)', marginBottom: '2rem' }}>Notre équipe est prête à vous accueillir</p>

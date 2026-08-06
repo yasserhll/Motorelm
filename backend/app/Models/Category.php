@@ -20,6 +20,7 @@ class Category extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        return $this->image ? asset('storage/' . $this->image) : null;
+        // Relative path — see Product::getImageUrlAttribute() for why.
+        return $this->image ? '/storage/' . $this->image : null;
     }
 }

@@ -70,7 +70,7 @@ export default function Contact() {
 
       {/* ── Header ── */}
       <div style={{ padding: '9.5rem 2rem 4rem', textAlign: 'center', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-[1600px] mx-auto">
           <span className="eyebrow" style={{ display: 'block', textAlign: 'center' }}>Parlons-nous</span>
           <h1 className="display-lg" style={{ color: 'var(--text)' }}>Contact</h1>
           <p style={{ fontSize: '0.9rem', color: 'var(--dim)', maxWidth: '26rem', margin: '0.75rem auto 0', lineHeight: 1.7 }}>
@@ -79,7 +79,7 @@ export default function Contact() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto" style={{ padding: '5rem 2rem' }}>
+      <div className="max-w-[1600px] mx-auto" style={{ padding: '5rem 2rem' }}>
         <div className="grid grid-cols-1 lg:grid-cols-3" style={{ gap: '2.5rem' }}>
 
           {/* Info */}

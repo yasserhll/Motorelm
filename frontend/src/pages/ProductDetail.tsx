@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Zap, ChevronLeft, Package, Tag, Calendar, CheckCircle, XCircle } from 'lucide-react';
+import { Zap, ChevronLeft, ChevronRight, Package, Tag, Calendar, CheckCircle, XCircle, Download } from 'lucide-react';
 import { publicApi } from '../lib/api';
 import type { Product } from '../types';
 
@@ -49,7 +49,7 @@ export default function ProductDetail() {
 
   return (
     <div style={{ background: 'var(--deep)', minHeight: '100vh' }}>
-      <div className="max-w-7xl mx-auto" style={{ padding: '9.5rem 2rem 4.5rem' }}>
+      <div className="max-w-[1600px] mx-auto" style={{ padding: '9.5rem 2rem 4.5rem' }}>
 
         <Link
           to="/products"
@@ -75,6 +75,7 @@ export default function ProductDetail() {
           {/* Image */}
           <div>
             <div style={{
+              position: 'relative',
               aspectRatio: '4/3', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center',
               background: 'var(--surface)', border: '1px solid var(--border)',
             }}>
@@ -85,6 +86,39 @@ export default function ProductDetail() {
                   <Package size={64} />
                   <p style={{ fontSize: '0.85rem', marginTop: '0.75rem' }}>Pas d'image disponible</p>
                 </div>
+              )}
+
+              {gallery.length > 1 && activeImage && (
+                <>
+                  <button
+                    aria-label="Photo précédente"
+                    onClick={() => {
+                      const i = gallery.indexOf(activeImage);
+                      setActiveImage(gallery[(i - 1 + gallery.length) % gallery.length]);
+                    }}
+                    style={{
+                      position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)',
+                      width: '2.25rem', height: '2.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      background: 'rgba(5,6,5,0.7)', border: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer',
+                    }}
+                  >
+                    <ChevronLeft size={18} />
+                  </button>
+                  <button
+                    aria-label="Photo suivante"
+                    onClick={() => {
+                      const i = gallery.indexOf(activeImage);
+                      setActiveImage(gallery[(i + 1) % gallery.length]);
+                    }}
+                    style={{
+                      position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
+                      width: '2.25rem', height: '2.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      background: 'rgba(5,6,5,0.7)', border: '1px solid var(--border)', color: 'var(--text)', cursor: 'pointer',
+                    }}
+                  >
+                    <ChevronRight size={18} />
+                  </button>
+                </>
               )}
             </div>
 
@@ -211,9 +245,13 @@ export default function ProductDetail() {
             )}
 
             <div style={{ display: 'flex', gap: '0.85rem', marginTop: '2.25rem' }}>
-              <Link to="/contact" className="btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
-                Demander un devis
-              </Link>
+              <a
+                href={`/api/v1/products/${product.slug}/devis`}
+                className="btn-primary"
+                style={{ flex: 1, justifyContent: 'center' }}
+              >
+                <Download size={15} /> Télécharger le devis
+              </a>
               <Link to="/contact" className="btn-outline" style={{ flex: 1, justifyContent: 'center' }}>
                 Nous contacter
               </Link>

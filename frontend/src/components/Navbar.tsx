@@ -34,7 +34,7 @@ export default function Navbar() {
 
   return (
     <header style={headerStyle}>
-      <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem' }}>
+      <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '4.5rem' }}>
 
           <Logo size="sm" />

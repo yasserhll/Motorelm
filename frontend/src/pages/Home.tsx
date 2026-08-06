@@ -88,7 +88,7 @@ export default function Home() {
         }} className="hidden lg:block" />
 
         <div
-          className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[45%_55%]"
+          className="max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-[45%_55%]"
           style={{ minHeight: '100svh', alignItems: 'center', columnGap: '2.5rem', padding: '7.5rem 2rem 4rem' }}
         >
 
@@ -167,7 +167,7 @@ export default function Home() {
           BRAND STRIP — 3 pillars
           ════════════════════════════════════════════════ */}
       <div style={{ borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)', background: 'var(--surface)' }}>
-        <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem' }}>
+        <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
           <div className="grid grid-cols-1 sm:grid-cols-3">
             {[
               { icon: Zap,    title: 'Performance',   sub: 'Motos électriques & classiques de haute qualité' },
@@ -201,7 +201,7 @@ export default function Home() {
           ════════════════════════════════════════════════ */}
       {categories.length > 0 && (
         <section style={{ padding: '7rem 0', background: 'var(--deep)' }}>
-          <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem' }}>
+          <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
 
             <div data-reveal style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: '3rem' }}>
               <div>
@@ -292,7 +292,7 @@ export default function Home() {
           ════════════════════════════════════════════════ */}
       {featured.length > 0 && (
         <section style={{ padding: '6rem 0', background: 'var(--surface)' }}>
-          <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem' }}>
+          <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
 
             <div data-reveal style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: '3rem' }}>
               <div>
@@ -409,7 +409,7 @@ export default function Home() {
           ════════════════════════════════════════════════ */}
       {services.length > 0 && (
         <section style={{ padding: '7rem 0', background: 'var(--deep)' }}>
-          <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem' }}>
+          <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
 
             <div data-reveal className="grid grid-cols-1 lg:grid-cols-[1fr_2fr]" style={{ gap: '3rem', alignItems: 'start' }}>
               <div>
@@ -464,7 +464,7 @@ export default function Home() {
         background: 'var(--surface)',
         borderTop: '1px solid var(--border)',
       }}>
-        <div className="max-w-7xl mx-auto" style={{ padding: '0 2rem', textAlign: 'center' }}>
+        <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem', textAlign: 'center' }}>
 
           <div data-reveal>
             <span className="eyebrow" style={{ display: 'block', textAlign: 'center', marginBottom: '1.5rem' }}>

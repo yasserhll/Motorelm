@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, FolderOpen, Settings, MessageSquare, LogOut, ExternalLink, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Package, FolderOpen, Settings, MessageSquare, LogOut, ExternalLink, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Logo from '../components/Logo';
 
@@ -17,8 +17,10 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('admin_sidebar_open') !== 'false');
 
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
+  useEffect(() => { localStorage.setItem('admin_sidebar_open', String(sidebarOpen)); }, [sidebarOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -29,10 +31,10 @@ export default function AdminLayout() {
     <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--deep)' }}>
       {/* Mobile top bar */}
       <div
-        className="lg:hidden"
+        className="lg:hidden flex"
         style={{
           position: 'fixed', top: 0, left: 0, right: 0, zIndex: 60,
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          alignItems: 'center', justifyContent: 'space-between',
           padding: '0.85rem 1.25rem', background: 'var(--surface)', borderBottom: '1px solid var(--border)',
         }}
       >
@@ -46,6 +48,22 @@ export default function AdminLayout() {
         </button>
       </div>
 
+      {/* Desktop toggle (reopen when collapsed) */}
+      {!sidebarOpen && (
+        <button
+          onClick={() => setSidebarOpen(true)}
+          aria-label="Ouvrir le menu"
+          className="hidden lg:flex"
+          style={{
+            position: 'fixed', top: '1.25rem', left: '1.25rem', zIndex: 55,
+            background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)',
+            cursor: 'pointer', padding: '0.55rem', alignItems: 'center', justifyContent: 'center',
+          }}
+        >
+          <PanelLeftOpen size={18} />
+        </button>
+      )}
+
       {/* Mobile backdrop */}
       {menuOpen && (
         <div
@@ -57,16 +75,26 @@ export default function AdminLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`admin-sidebar${menuOpen ? ' open' : ''}`}
+        className={`admin-sidebar${menuOpen ? ' mobile-open' : ''}${sidebarOpen ? ' desktop-open' : ''}`}
         style={{
           width: '15.5rem', maxWidth: '80vw', position: 'fixed', top: 0, bottom: 0, left: 0, zIndex: 50,
           display: 'flex', flexDirection: 'column',
           background: 'var(--surface)', borderRight: '1px solid var(--border)',
         }}
       >
-        <div style={{ padding: '1.25rem 1.25rem', borderBottom: '1px solid var(--border)' }}>
-          <Logo size="sm" />
-          <span className="eyebrow" style={{ display: 'block', marginTop: '0.85rem', marginBottom: 0 }}>Espace Admin</span>
+        <div style={{ padding: '1.25rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <div>
+            <Logo size="sm" />
+            <span className="eyebrow" style={{ display: 'block', marginTop: '0.85rem', marginBottom: 0 }}>Espace Admin</span>
+          </div>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Fermer le menu"
+            className="hidden lg:flex"
+            style={{ background: 'none', border: 'none', color: 'var(--dim)', cursor: 'pointer', padding: '0.3rem' }}
+          >
+            <PanelLeftClose size={18} />
+          </button>
         </div>
 
         <nav style={{ flex: 1, padding: '1rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '0.15rem', overflowY: 'auto' }}>
@@ -131,7 +159,10 @@ export default function AdminLayout() {
       </aside>
 
       {/* Main content */}
-      <div className="lg:ml-[15.5rem]" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, paddingTop: '3.75rem' }}>
+      <div
+        className={`admin-main ${sidebarOpen ? 'lg:ml-[15.5rem]' : 'lg:ml-0'}`}
+        style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, paddingTop: '3.75rem' }}
+      >
         <main style={{ flex: 1, padding: '1.5rem', overflowY: 'auto', overflowX: 'hidden' }}>
           <Outlet />
         </main>
