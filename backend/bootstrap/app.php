@@ -17,6 +17,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Strip dangerous HTML from all non-password string inputs (Stored XSS prevention)
         $middleware->appendToGroup('api', \App\Http\Middleware\SanitizeInput::class);
+
+        $middleware->alias([
+            'admin' => \App\Http\Middleware\EnsureAdmin::class,
+            'active' => \App\Http\Middleware\EnsureActive::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Mask all unhandled exceptions in production — never leak stack traces (OWASP A05)

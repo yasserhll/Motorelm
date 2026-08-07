@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ContactController as AdminContactController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ServiceController as AdminServiceController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\WarrantyController as AdminWarrantyController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ContactController;
@@ -47,7 +48,7 @@ Route::prefix('admin')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
 
@@ -63,5 +64,10 @@ Route::prefix('admin')->group(function () {
         Route::get('/messages', [AdminContactController::class, 'index']);
         Route::get('/messages/{contactMessage}', [AdminContactController::class, 'show']);
         Route::delete('/messages/{contactMessage}', [AdminContactController::class, 'destroy']);
+
+        // Account management — admin-only (employees can't create/edit logins)
+        Route::middleware('admin')->group(function () {
+            Route::apiResource('/users', AdminUserController::class)->except(['show']);
+        });
     });
 });

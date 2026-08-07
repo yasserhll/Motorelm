@@ -80,4 +80,10 @@ export const adminApi = {
   deleteWarranty: (id: number) => api.delete(`/admin/warranties/${id}`),
   voidWarranty: (id: number, reason: string) => api.post(`/admin/warranties/${id}/void`, { reason }),
   restoreWarranty: (id: number) => api.post(`/admin/warranties/${id}/restore`),
+
+  // Users (admin-only)
+  getUsers: (params?: Record<string, unknown>) => api.get('/admin/users', { params }),
+  createUser: (data: Record<string, unknown>) => api.post('/admin/users', data),
+  updateUser: (id: number, data: Record<string, unknown>) => api.put(`/admin/users/${id}`, data),
+  deleteUser: (id: number) => api.delete(`/admin/users/${id}`),
 };

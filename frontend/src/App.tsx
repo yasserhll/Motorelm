@@ -22,6 +22,7 @@ import AdminCategories from './pages/admin/Categories';
 import AdminServices from './pages/admin/AdminServices';
 import AdminWarranties from './pages/admin/Warranties';
 import AdminMessages from './pages/admin/Messages';
+import AdminUsers from './pages/admin/Users';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -39,6 +40,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!user) return <Navigate to="/admin/login" replace />;
+  return <>{children}</>;
+}
+
+function AdminOnlyRoute({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  if (user?.role !== 'admin') return <Navigate to="/admin/dashboard" replace />;
   return <>{children}</>;
 }
 
@@ -75,6 +82,7 @@ export default function App() {
             <Route path="services" element={<AdminServices />} />
             <Route path="warranties" element={<AdminWarranties />} />
             <Route path="messages" element={<AdminMessages />} />
+            <Route path="users" element={<AdminOnlyRoute><AdminUsers /></AdminOnlyRoute>} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

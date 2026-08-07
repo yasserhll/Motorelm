@@ -29,6 +29,13 @@ class AuthController extends Controller
 
         $user = Auth::user();
 
+        if (!$user->is_active) {
+            Auth::logout();
+            Log::warning('Login attempt on deactivated account', ['user_id' => $user->id, 'ip' => $request->ip()]);
+
+            return response()->json(['message' => 'Ce compte a été désactivé.'], 403);
+        }
+
         // Revoke previous tokens to prevent token accumulation (session fixation)
         $user->tokens()->delete();
 
@@ -40,7 +47,7 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user'  => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email],
+            'user'  => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'role' => $user->role],
         ]);
     }
 
@@ -60,6 +67,7 @@ class AuthController extends Controller
             'id'    => $user->id,
             'name'  => $user->name,
             'email' => $user->email,
+            'role'  => $user->role,
         ]);
     }
 }

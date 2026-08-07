@@ -1,16 +1,17 @@
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, FolderOpen, Settings, MessageSquare, ShieldCheck, LogOut, ExternalLink, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, Package, FolderOpen, Settings, MessageSquare, ShieldCheck, Users, LogOut, ExternalLink, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Logo from '../components/Logo';
 
-const adminNav = [
+const adminNav: { to: string; icon: typeof LayoutDashboard; label: string; adminOnly?: boolean }[] = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Tableau de bord' },
   { to: '/admin/products',  icon: Package,         label: 'Produits' },
   { to: '/admin/categories',icon: FolderOpen,       label: 'Catégories' },
   { to: '/admin/services',  icon: Settings,         label: 'Services' },
   { to: '/admin/warranties',icon: ShieldCheck,      label: 'Garanties' },
   { to: '/admin/messages',  icon: MessageSquare,    label: 'Messages' },
+  { to: '/admin/users',     icon: Users,            label: 'Comptes', adminOnly: true },
 ];
 
 export default function AdminLayout() {
@@ -99,7 +100,7 @@ export default function AdminLayout() {
         </div>
 
         <nav style={{ flex: 1, padding: '1rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '0.15rem', overflowY: 'auto' }}>
-          {adminNav.map(({ to, icon: Icon, label }) => (
+          {adminNav.filter(item => !item.adminOnly || user?.role === 'admin').map(({ to, icon: Icon, label }) => (
             <NavLink
               key={to}
               to={to}
