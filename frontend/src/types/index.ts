@@ -55,6 +55,27 @@ export interface ContactMessage {
   created_at: string;
 }
 
+export interface Warranty {
+  id: number;
+  product_id: number;
+  product?: Product;
+  client_name: string;
+  client_phone: string | null;
+  reference: string;
+  chassis_number: string;
+  warranty_start_date: string;
+  warranty_end_date: string;
+  notes: string | null;
+  is_active: boolean;
+  status: 'active' | 'expired' | 'voided';
+  is_voided: boolean;
+  voided_reason: string | null;
+  voided_at: string | null;
+  voided_by: number | null;
+  voided_by_user?: { id: number; name: string } | null;
+  created_at: string;
+}
+
 export interface PaginatedResponse<T> {
   data: T[];
   current_page: number;

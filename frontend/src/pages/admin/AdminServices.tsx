@@ -30,8 +30,8 @@ export default function AdminServices() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
 
-  const fetch = useCallback(() => {
-    setLoading(true);
+  const fetch = useCallback((silent?: boolean) => {
+    if (!silent) setLoading(true);
     adminApi.getServices().then(r => setServices(r.data)).finally(() => setLoading(false));
   }, []);
 
@@ -51,14 +51,14 @@ export default function AdminServices() {
       if (editing) await adminApi.updateService(editing.id, form);
       else await adminApi.createService(form);
       setShowModal(false);
-      fetch();
+      fetch(true);
     } catch { /* */ } finally { setSaving(false); }
   };
 
   const handleDelete = async (id: number) => {
     if (!confirm('Supprimer ce service ?')) return;
     await adminApi.deleteService(id);
-    fetch();
+    fetch(true);
   };
 
   return (

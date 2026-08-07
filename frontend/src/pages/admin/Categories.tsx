@@ -39,8 +39,8 @@ export default function AdminCategories() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const fetch = useCallback(() => {
-    setLoading(true);
+  const fetch = useCallback((silent?: boolean) => {
+    if (!silent) setLoading(true);
     adminApi.getCategories().then(r => setCategories(r.data)).finally(() => setLoading(false));
   }, []);
 
@@ -64,14 +64,14 @@ export default function AdminCategories() {
       if (editing) await adminApi.updateCategory(editing.id, fd);
       else await adminApi.createCategory(fd);
       setShowModal(false);
-      fetch();
+      fetch(true);
     } catch { /* */ } finally { setSaving(false); }
   };
 
   const handleDelete = async (id: number) => {
     if (!confirm('Supprimer cette catégorie ?')) return;
     await adminApi.deleteCategory(id);
-    fetch();
+    fetch(true);
   };
 
   return (

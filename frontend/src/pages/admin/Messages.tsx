@@ -15,10 +15,16 @@ export default function AdminMessages() {
 
   useEffect(() => { fetchMessages(); }, []);
 
-  const handleView = async (msg: ContactMessage) => {
-    const res = await adminApi.getMessage(msg.id);
-    setSelected(res.data);
-    fetchMessages();
+  const handleView = (msg: ContactMessage) => {
+    // Show instantly from local data — the list already has the full message
+    // body, no need to wait on a network round-trip before rendering it.
+    setSelected(msg);
+    if (msg.is_read) return;
+    // Mark as read in the background; update local state instead of
+    // re-fetching (and flashing) the whole list.
+    adminApi.getMessage(msg.id).then(() => {
+      setMessages(prev => prev ? { ...prev, data: prev.data.map(m => m.id === msg.id ? { ...m, is_read: true } : m) } : prev);
+    }).catch(() => {});
   };
 
   const handleDelete = async (id: number) => {

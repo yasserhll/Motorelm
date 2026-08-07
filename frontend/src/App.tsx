@@ -20,6 +20,7 @@ import Dashboard from './pages/admin/Dashboard';
 import AdminProducts from './pages/admin/Products';
 import AdminCategories from './pages/admin/Categories';
 import AdminServices from './pages/admin/AdminServices';
+import AdminWarranties from './pages/admin/Warranties';
 import AdminMessages from './pages/admin/Messages';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -72,6 +73,7 @@ export default function App() {
             <Route path="products" element={<AdminProducts />} />
             <Route path="categories" element={<AdminCategories />} />
             <Route path="services" element={<AdminServices />} />
+            <Route path="warranties" element={<AdminWarranties />} />
             <Route path="messages" element={<AdminMessages />} />
           </Route>
 

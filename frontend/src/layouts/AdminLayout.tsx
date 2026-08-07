@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, FolderOpen, Settings, MessageSquare, LogOut, ExternalLink, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, Package, FolderOpen, Settings, MessageSquare, ShieldCheck, LogOut, ExternalLink, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Logo from '../components/Logo';
 
@@ -9,6 +9,7 @@ const adminNav = [
   { to: '/admin/products',  icon: Package,         label: 'Produits' },
   { to: '/admin/categories',icon: FolderOpen,       label: 'Catégories' },
   { to: '/admin/services',  icon: Settings,         label: 'Services' },
+  { to: '/admin/warranties',icon: ShieldCheck,      label: 'Garanties' },
   { to: '/admin/messages',  icon: MessageSquare,    label: 'Messages' },
 ];
 

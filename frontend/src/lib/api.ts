@@ -71,4 +71,13 @@ export const adminApi = {
   getMessages: (params?: Record<string, unknown>) => api.get('/admin/messages', { params }),
   getMessage: (id: number) => api.get(`/admin/messages/${id}`),
   deleteMessage: (id: number) => api.delete(`/admin/messages/${id}`),
+
+  // Warranties
+  getWarranties: (params?: Record<string, unknown>) => api.get('/admin/warranties', { params }),
+  getWarranty: (id: number) => api.get(`/admin/warranties/${id}`),
+  createWarranty: (data: Record<string, unknown>) => api.post('/admin/warranties', data),
+  updateWarranty: (id: number, data: Record<string, unknown>) => api.put(`/admin/warranties/${id}`, data),
+  deleteWarranty: (id: number) => api.delete(`/admin/warranties/${id}`),
+  voidWarranty: (id: number, reason: string) => api.post(`/admin/warranties/${id}/void`, { reason }),
+  restoreWarranty: (id: number) => api.post(`/admin/warranties/${id}/restore`),
 };

@@ -21,7 +21,9 @@ export default function AdminLogin() {
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { message?: string } } };
       if (axiosErr.response?.status === 429) {
-        setError('Trop de tentatives. Veuillez réessayer dans quelques minutes.');
+        const retryAfter = (err as { response?: { headers?: Record<string, string> } }).response?.headers?.['retry-after'];
+        const seconds = retryAfter ? parseInt(retryAfter, 10) : null;
+        setError(seconds ? `Trop de tentatives. Réessayez dans ${seconds}s.` : 'Trop de tentatives. Veuillez réessayer dans un instant.');
       } else {
         setError(axiosErr.response?.data?.message ?? 'Email ou mot de passe incorrect.');
       }

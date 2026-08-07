@@ -60,8 +60,8 @@ export default function AdminProducts() {
   const [saving, setSaving] = useState(false);
   const [page, setPage] = useState(1);
 
-  const fetchProducts = useCallback(() => {
-    setLoading(true);
+  const fetchProducts = useCallback((silent?: boolean) => {
+    if (!silent) setLoading(true);
     adminApi.getProducts({ page }).then(r => setProducts(r.data)).finally(() => setLoading(false));
   }, [page]);
 
@@ -123,7 +123,7 @@ export default function AdminProducts() {
         await adminApi.createProduct(fd);
       }
       setShowModal(false);
-      fetchProducts();
+      fetchProducts(true);
     } catch { /* validation errors handled by api */ }
     finally { setSaving(false); }
   };
@@ -146,7 +146,7 @@ export default function AdminProducts() {
   const handleDelete = async (id: number) => {
     if (!confirm('Supprimer ce produit ?')) return;
     await adminApi.deleteProduct(id);
-    fetchProducts();
+    fetchProducts(true);
   };
 
   return (

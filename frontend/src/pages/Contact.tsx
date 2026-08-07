@@ -21,6 +21,14 @@ function InstagramIcon({ size = 16, color = 'currentColor' }: { size?: number; c
   );
 }
 
+function WhatsAppIcon({ size = 16, color = 'currentColor' }: { size?: number; color?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <path d="M17.6 6.32A8.86 8.86 0 0 0 12.05 4C7.4 4 3.62 7.72 3.62 12.3c0 1.48.4 2.92 1.15 4.2L3.5 20.5l4.1-1.26a8.94 8.94 0 0 0 4.44 1.13h.01c4.64 0 8.42-3.72 8.43-8.3 0-2.22-.87-4.3-2.44-5.86l-.44.11zm-5.55 12.77h-.01a7.4 7.4 0 0 1-3.78-1.03l-.27-.16-2.83.87.88-2.76-.18-.28a7.29 7.29 0 0 1-1.14-3.9c0-3.83 3.15-6.95 7.04-6.95 1.88 0 3.65.73 4.98 2.05a6.87 6.87 0 0 1 2.06 4.9c0 3.83-3.16 6.95-7.05 6.95zm3.86-5.2c-.21-.1-1.25-.62-1.44-.69-.19-.07-.34-.1-.48.1-.14.21-.55.7-.68.84-.12.14-.25.16-.46.05-.21-.1-.9-.33-1.71-1.05-.63-.56-1.06-1.26-1.18-1.47-.12-.21-.01-.33.09-.43.1-.1.21-.25.32-.38.1-.12.14-.21.21-.35.07-.14.04-.26-.02-.36-.07-.1-.48-1.16-.66-1.6-.17-.4-.35-.35-.48-.36l-.41-.01c-.14 0-.36.05-.55.26-.19.21-.72.7-.72 1.7s.74 1.98.84 2.11c.1.14 1.45 2.21 3.5 3.1.49.21.87.34 1.17.43.49.16.94.13 1.29.08.4-.06 1.25-.51 1.42-1 .18-.5.18-.92.12-1.01-.05-.09-.19-.14-.4-.24z" />
+    </svg>
+  );
+}
+
 export default function Contact() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
   const [sending, setSending] = useState(false);
@@ -86,6 +94,7 @@ export default function Contact() {
           <div data-stagger style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
             {[
               { icon: Phone,   title: 'Téléphone', value: '+212 617 001 149', sub: 'Appelez-nous directement', href: 'tel:+212617001149' },
+              { icon: WhatsAppIcon, title: 'WhatsApp', value: '+212 617 001 149', sub: 'Écrivez-nous sur WhatsApp', href: 'https://wa.me/212617001149' },
               { icon: MapPin,  title: 'Adresse',    value: 'N17, Av. Bir Anzarane, Hay Riad 1, Ben Guerir 43150, Maroc', sub: 'Venez nous rendre visite', href: 'https://maps.app.goo.gl/N3hSRSqR4rpjLiwa9' },
               { icon: InstagramIcon, title: 'Instagram', value: '@motor.elm', sub: 'Suivez notre actualité', href: 'https://instagram.com/motor.elm' },
               { icon: FacebookIcon, title: 'Facebook', value: 'Motorelm', sub: 'Rejoignez la communauté', href: 'https://facebook.com/Motorelm' },

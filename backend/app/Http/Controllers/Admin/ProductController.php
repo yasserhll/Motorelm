@@ -22,13 +22,14 @@ class ProductController extends Controller
             'search'      => 'nullable|string|max:100',
             'category_id' => 'nullable|integer|exists:categories,id',
             'page'        => 'nullable|integer|min:1|max:1000',
+            'per_page'    => 'nullable|integer|min:1|max:500',
         ]);
 
         $products = Product::with('category')
             ->when($request->search, fn($q) => $q->where('name', 'like', '%' . $request->search . '%'))
             ->when($request->category_id, fn($q) => $q->where('category_id', $request->category_id))
             ->orderByDesc('created_at')
-            ->paginate(15);
+            ->paginate($request->integer('per_page', 15));
 
         return response()->json($products);
     }

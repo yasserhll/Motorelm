@@ -6,10 +6,11 @@ import { useAuth } from '../../contexts/AuthContext';
 
 export default function Dashboard() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loading, setLoading] = useState(true);
   const { user } = useAuth();
 
   useEffect(() => {
-    adminApi.stats().then(r => setStats(r.data)).catch(() => {});
+    adminApi.stats().then(r => setStats(r.data)).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
   const statCards = stats ? [
@@ -32,7 +33,15 @@ export default function Dashboard() {
 
       {/* Stats grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6" style={{ gap: '1px', marginBottom: '2.25rem' }}>
-        {statCards.map(({ label, value, icon: Icon, warn }) => (
+        {loading ? (
+          Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="card" style={{ padding: '1.1rem' }}>
+              <div style={{ width: '1rem', height: '1rem', background: 'var(--border)', marginBottom: '0.6rem' }} />
+              <div style={{ height: '1.5rem', width: '2.5rem', background: 'var(--border)', marginBottom: '0.3rem' }} />
+              <div style={{ height: '0.7rem', width: '4rem', background: 'var(--border)' }} />
+            </div>
+          ))
+        ) : statCards.map(({ label, value, icon: Icon, warn }) => (
           <div key={label} className="card" style={{ padding: '1.1rem' }}>
             <Icon size={16} color={warn ? '#fbbf24' : 'var(--accent)'} style={{ marginBottom: '0.6rem' }} />
             <div className="font-display" style={{ fontSize: '1.5rem', color: 'var(--text)' }}>{value}</div>

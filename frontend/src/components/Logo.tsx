@@ -20,6 +20,7 @@ export default function Logo({ size = 'md' }: LogoProps) {
   return (
     <Link
       to="/"
+      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
       style={{ display: 'inline-flex', textDecoration: 'none', flexShrink: 0 }}
     >
       <img
