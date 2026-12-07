@@ -1,0 +1,88 @@
+{
+  "id": "/admin",
+  "name": "MOTORELM — Espace Admin",
+  "short_name": "MOTORELM",
+  "description": "Gestion des produits, garanties, services et messages MOTORELM — fonctionne aussi hors ligne.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/admin/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050605",
+  "theme_color": "#0c0f0c",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nouvelles commandes",
+      "short_name": "Commandes",
+      "url": "/admin/orders?status=pending",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Produits",
+      "short_name": "Produits",
+      "url": "/admin/products",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Nouvelle garantie",
+      "short_name": "Garantie",
+      "url": "/admin/warranties?new=1",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Messages non lus",
+      "short_name": "Messages",
+      "url": "/admin/messages?filter=unread",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

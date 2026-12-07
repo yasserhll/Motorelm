@@ -1,6 +1,7 @@
 import { Zap, Shield, Star, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import storeImg from '../assets/store.jpg';
+import storeImg from '../assets/store-1536.webp';
+import storeImgSmall from '../assets/store-800.webp';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 
 const values = [
@@ -36,7 +37,7 @@ export default function About() {
         <div className="max-w-[1600px] mx-auto" style={{ padding: '0 2rem' }}>
           <div className="grid grid-cols-1 lg:grid-cols-2" style={{ gap: '4rem', alignItems: 'center' }}>
             <div data-reveal style={{ aspectRatio: '4/3', overflow: 'hidden', border: '1px solid var(--border)' }}>
-              <img src={storeImg} alt="Notre magasin" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src={storeImg} srcSet={`${storeImgSmall} 800w, ${storeImg} 1536w`} sizes="(max-width: 1023px) 100vw, 50vw" loading="lazy" decoding="async" alt="Notre magasin" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </div>
             <div data-reveal>
               <span className="eyebrow">Notre Mission</span>

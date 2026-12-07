@@ -1,17 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Zap, Search, Filter, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Zap, Search, Filter, ChevronLeft, ChevronRight, X, ArrowUpDown } from 'lucide-react';
 import { publicApi } from '../lib/api';
 import type { Product, Category, PaginatedResponse } from '../types';
 import { useScrollReveal } from '../hooks/useScrollReveal';
-
-const CATEGORY_LABELS: Record<string, string> = {
-  electric_motor: 'Motos Électriques',
-  regular_motor: 'Motos Classiques',
-  electric_scooter: 'Trottinettes Électriques',
-  accessory: 'Accessoires',
-  spare_part: 'Pièces Détachées',
-};
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('fr-MA', { style: 'currency', currency: 'MAD', maximumFractionDigits: 0 }).format(price);
@@ -25,21 +17,28 @@ export default function Products() {
 
   useScrollReveal();
 
+  // `category` = category id (buttons below); `type` kept for older links (home page tiles)
+  const category = searchParams.get('category') ?? '';
   const type = searchParams.get('type') ?? '';
   const search = searchParams.get('search') ?? '';
-  const page = parseInt(searchParams.get('page') ?? '1');
+  const sort = searchParams.get('sort') ?? '';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const [searchInput, setSearchInput] = useState(search);
+  useEffect(() => { setSearchInput(search); }, [search]);
 
   const fetchProducts = useCallback(() => {
     setLoading(true);
     const params: Record<string, unknown> = { page };
-    if (type) params.category_type = type;
+    if (category) params.category = category;
+    else if (type) params.category_type = type;
     if (search) params.search = search;
+    if (sort) params.sort = sort;
 
     publicApi.getProducts(params)
       .then(r => setProducts(r.data))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [type, search, page]);
+  }, [category, type, search, sort, page]);
 
   useEffect(() => {
     publicApi.getCategories().then(r => setCategories(r.data)).catch(() => {});
@@ -51,16 +50,20 @@ export default function Products() {
 
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
+    if (key !== 'page') next.delete('page');
+    if (key === 'category') next.delete('type');
     if (value) next.set(key, value); else next.delete(key);
-    next.delete('page');
     setSearchParams(next);
+    if (key === 'page') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const hasFilters = !!(category || type || search || sort);
+  const isActiveCat = (c: Category) => category ? String(c.id) === category : !!type && c.type === type;
 
   return (
     <div style={{ background: 'var(--deep)', minHeight: '100vh' }}>
 
       {/* ── Header ── */}
-      <div style={{ padding: '9.5rem 2rem 3.5rem', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+      <div style={{ padding: '8.5rem clamp(1rem, 4vw, 2rem) 3rem', background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
         <div className="max-w-[1600px] mx-auto">
           <span className="eyebrow">Catalogue</span>
           <h1 className="display-lg" style={{ color: 'var(--text)' }}>Nos Produits</h1>
@@ -70,58 +73,89 @@ export default function Products() {
         </div>
       </div>
 
-      <div className="max-w-[1600px] mx-auto" style={{ padding: '3rem 2rem' }}>
+      <div className="max-w-[1600px] mx-auto" style={{ padding: '3rem clamp(1rem, 4vw, 2rem)' }}>
 
         {/* Filters */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '3rem' }} className="sm:flex-row">
-          <div style={{ position: 'relative', flex: 1, maxWidth: '22rem' }}>
+        <div style={{ gap: '0.85rem', marginBottom: '3rem' }} className="flex flex-col lg:flex-row lg:items-center">
+          <form
+            role="search"
+            onSubmit={e => { e.preventDefault(); setFilter('search', searchInput.trim()); }}
+            style={{ position: 'relative', flex: 1, maxWidth: '26rem', display: 'flex' }}
+          >
             <Search size={14} style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
             <input
-              type="text"
-              placeholder="Rechercher..."
-              defaultValue={search}
-              onKeyDown={e => {
-                if (e.key === 'Enter') setFilter('search', (e.target as HTMLInputElement).value);
-              }}
+              type="search"
+              enterKeyHint="search"
+              aria-label="Rechercher un produit"
+              placeholder="Rechercher une moto, une marque..."
+              value={searchInput}
+              onChange={e => setSearchInput(e.target.value)}
               style={{
-                width: '100%', padding: '0.7rem 1rem 0.7rem 2.4rem', fontSize: '0.85rem',
-                background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none',
+                width: '100%', padding: '0.7rem 2.2rem 0.7rem 2.4rem', fontSize: '0.85rem', minHeight: '2.75rem',
+                background: 'var(--surface)', border: '1px solid var(--border)', borderRight: 'none', color: 'var(--text)', outline: 'none',
               }}
             />
-          </div>
+            {searchInput && (
+              <button type="button" aria-label="Effacer la recherche" onClick={() => { setSearchInput(''); setFilter('search', ''); }}
+                style={{ position: 'absolute', right: '3.2rem', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: '0.3rem', display: 'flex' }}>
+                <X size={14} />
+              </button>
+            )}
+            <button type="submit" aria-label="Lancer la recherche" style={{ flexShrink: 0, width: '2.9rem', background: 'var(--accent)', border: 'none', color: 'var(--deep)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Search size={16} />
+            </button>
+          </form>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
             <Filter size={14} color="var(--muted)" />
             <button
-              onClick={() => setFilter('type', '')}
+              onClick={() => { const n = new URLSearchParams(searchParams); n.delete('category'); n.delete('type'); n.delete('page'); setSearchParams(n); }}
               style={{
-                fontSize: '0.7rem', letterSpacing: '0.06em', padding: '0.5rem 0.9rem', border: '1px solid',
-                background: !type ? 'var(--accent)' : 'transparent',
-                color: !type ? 'var(--deep)' : 'var(--dim)',
-                borderColor: !type ? 'var(--accent)' : 'var(--border)',
+                fontSize: '0.7rem', letterSpacing: '0.06em', padding: '0.5rem 0.9rem', border: '1px solid', minHeight: '2.4rem',
+                background: !category && !type ? 'var(--accent)' : 'transparent',
+                color: !category && !type ? 'var(--deep)' : 'var(--dim)',
+                borderColor: !category && !type ? 'var(--accent)' : 'var(--border)',
                 cursor: 'pointer', transition: 'all 0.2s ease',
               }}
             >
               Tous
             </button>
-            {categories.map(cat => (
+            {/* Empty categories are hidden (they would lead to an empty page) */}
+            {categories.filter(cat => cat.products_count !== 0 || isActiveCat(cat)).map(cat => (
               <button
                 key={cat.id}
-                onClick={() => setFilter('type', type === cat.type ? '' : cat.type)}
+                onClick={() => setFilter('category', isActiveCat(cat) ? '' : String(cat.id))}
+                aria-pressed={isActiveCat(cat)}
                 style={{
-                  fontSize: '0.7rem', letterSpacing: '0.06em', padding: '0.5rem 0.9rem', border: '1px solid',
-                  background: type === cat.type ? 'var(--accent)' : 'transparent',
-                  color: type === cat.type ? 'var(--deep)' : 'var(--dim)',
-                  borderColor: type === cat.type ? 'var(--accent)' : 'var(--border)',
+                  fontSize: '0.7rem', letterSpacing: '0.06em', padding: '0.5rem 0.9rem', border: '1px solid', minHeight: '2.4rem',
+                  background: isActiveCat(cat) ? 'var(--accent)' : 'transparent',
+                  color: isActiveCat(cat) ? 'var(--deep)' : 'var(--dim)',
+                  borderColor: isActiveCat(cat) ? 'var(--accent)' : 'var(--border)',
                   cursor: 'pointer', transition: 'all 0.2s ease',
                 }}
               >
-                {CATEGORY_LABELS[cat.type] ?? cat.name}
+                {cat.name}{typeof cat.products_count === 'number' ? ` (${cat.products_count})` : ''}
               </button>
             ))}
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginLeft: 'auto' }}>
+              <ArrowUpDown size={14} color="var(--muted)" />
+              <select aria-label="Trier les produits" value={sort} onChange={e => setFilter('sort', e.target.value)}
+                style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)', padding: '0.5rem 0.7rem', fontSize: '0.75rem', minHeight: '2.4rem', cursor: 'pointer' }}>
+                <option value="">Recommandés</option>
+                <option value="recent">Nouveautés</option>
+                <option value="price_asc">Prix croissant</option>
+                <option value="price_desc">Prix décroissant</option>
+                <option value="name">Nom (A → Z)</option>
+              </select>
+            </label>
           </div>
         </div>
 
+        {!loading && products && products.total > 0 && (
+          <p style={{ fontSize: '0.8rem', color: 'var(--dim)', marginTop: '-1.75rem', marginBottom: '1.25rem' }}>
+            {products.total} produit{products.total > 1 ? 's' : ''}{search ? ` pour « ${search} »` : ''}
+          </p>
+        )}
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" style={{ gap: '1px' }}>
             {Array.from({ length: 8 }).map((_, i) => (
@@ -139,6 +173,11 @@ export default function Products() {
           <div style={{ textAlign: 'center', padding: '5rem 0' }}>
             <p className="display-lg" style={{ fontSize: '1.5rem', color: 'var(--text)' }}>Aucun produit trouvé</p>
             <p style={{ fontSize: '0.85rem', color: 'var(--dim)', marginTop: '0.5rem' }}>Essayez de modifier vos filtres</p>
+            {hasFilters && (
+              <button onClick={() => setSearchParams(new URLSearchParams())} className="btn-outline" style={{ marginTop: '1.25rem' }}>
+                Voir tous les produits
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -155,7 +194,7 @@ export default function Products() {
                       <img
                         src={product.image_url}
                         alt={product.name}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.7s cubic-bezier(0.25,0.1,0.25,1)' }}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain', transition: 'transform 0.7s cubic-bezier(0.25,0.1,0.25,1)' }}
                         onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.04)')}
                         onMouseLeave={e => (e.currentTarget.style.transform = 'scale(1)')}
                       />
@@ -195,7 +234,7 @@ export default function Products() {
                         fontFamily: 'Impact, Arial Black, sans-serif', fontSize: '0.58rem', letterSpacing: '0.16em',
                         textTransform: 'uppercase', color: 'var(--accent)', display: 'block', marginBottom: '0.45rem',
                       }}>
-                        {CATEGORY_LABELS[product.category.type] ?? product.category.name}
+                        {product.category.name}
                       </span>
                     )}
                     <h3 style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text)', lineHeight: 1.35 }} className="line-clamp-2">
@@ -218,7 +257,7 @@ export default function Products() {
             </div>
 
             {/* Pagination */}
-            {products && products.data.length > 0 && (
+            {products && products.last_page > 1 && (
               <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', marginTop: '3rem' }}>
                 <button
                   disabled={page <= 1}

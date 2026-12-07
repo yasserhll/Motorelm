@@ -1,5 +1,10 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Plus, Pencil, Trash2, Eye, X, Search, ShieldCheck, ShieldX, ShieldOff, RotateCcw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Plus, Pencil, Trash2, Eye, X, Search, ShieldCheck, ShieldX, ShieldOff, RotateCcw, ShieldAlert } from 'lucide-react';
+import { useDataRefresh } from '../../hooks/useDataRefresh';
+import Pagination from '../../components/admin/Pagination';
+import PendingBadge from '../../components/admin/PendingBadge';
+import { EXPIRING_SOON_DAYS } from '../../lib/offline/queries';
 import { adminApi } from '../../lib/api';
 import type { Warranty, Product, PaginatedResponse } from '../../types';
 
@@ -18,15 +23,30 @@ function daysLabel(endDate: string) {
   return `Expirée depuis ${Math.abs(diff)} jour(s)`;
 }
 
+function daysLeft(endDate: string) {
+  return Math.ceil((new Date(endDate.slice(0, 10) + 'T00:00:00').getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000);
+}
+
+function apiError(err: unknown): string {
+  const data = (err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } })?.response?.data;
+  if (data?.errors) return Object.values(data.errors).flat().join(' ');
+  return data?.message ?? "L'opération a échoué. Réessayez.";
+}
+
 function statusMeta(w: Warranty) {
   if (w.status === 'voided') return { label: 'Garantie annulée', bg: 'rgba(248,113,113,0.12)', color: '#f87171', Icon: ShieldOff };
+  if (w.status === 'active' && daysLeft(w.warranty_end_date) <= EXPIRING_SOON_DAYS) {
+    return { label: 'Expire bientôt', bg: 'rgba(251,191,36,0.12)', color: '#fbbf24', Icon: ShieldAlert };
+  }
   if (w.status === 'active') return { label: 'Sous garantie', bg: 'rgba(46,221,14,0.1)', color: 'var(--accent)', Icon: ShieldCheck };
   return { label: 'Expirée', bg: 'rgba(251,191,36,0.12)', color: '#fbbf24', Icon: ShieldX };
 }
 
-const statusTabs: { key: 'all' | 'active' | 'expired' | 'voided'; label: string }[] = [
+type StatusKey = 'all' | 'active' | 'expiring' | 'expired' | 'voided';
+const statusTabs: { key: StatusKey; label: string }[] = [
   { key: 'all', label: 'Tous' },
   { key: 'active', label: 'Sous garantie' },
+  { key: 'expiring', label: 'Expire bientôt' },
   { key: 'expired', label: 'Expirée' },
   { key: 'voided', label: 'Annulée' },
 ];
@@ -50,6 +70,7 @@ const inputStyle: React.CSSProperties = {
   padding: '0.6rem 0.8rem',
   fontSize: '0.8rem',
   width: '100%',
+  minHeight: '2.5rem',
   transition: 'border-color 0.2s ease',
 };
 
@@ -66,13 +87,22 @@ function blurAccent(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>)
 }
 
 export default function AdminWarranties() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [warranties, setWarranties] = useState<PaginatedResponse<Warranty> | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'expired' | 'voided'>('all');
+  const [searchInput, setSearchInput] = useState(searchParams.get('search') ?? '');
+  const [search, setSearch] = useState(searchParams.get('search') ?? '');
+  // Status lives in the URL so dashboard cards can open a pre-filtered list
+  const statusParam = searchParams.get('status');
+  const statusFilter: StatusKey = statusTabs.some(t => t.key === statusParam) ? (statusParam as StatusKey) : 'all';
+  const setStatusFilter = (key: StatusKey) => setSearchParams(prev => {
+    const next = new URLSearchParams(prev);
+    if (key === 'all') next.delete('status'); else next.set('status', key);
+    return next;
+  }, { replace: true });
   const [page, setPage] = useState(1);
+  const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Warranty | null>(null);
   const [form, setForm] = useState(emptyForm);
@@ -88,7 +118,7 @@ export default function AdminWarranties() {
       page,
       search: search || undefined,
       status: statusFilter !== 'all' ? statusFilter : undefined,
-    }).then(r => setWarranties(r.data)).finally(() => setLoading(false));
+    }).then(r => setWarranties(r.data)).catch(() => {}).finally(() => setLoading(false));
   }, [page, search, statusFilter]);
 
   useEffect(() => { fetchWarranties(); }, [fetchWarranties]);
@@ -99,15 +129,26 @@ export default function AdminWarranties() {
     const t = setTimeout(() => setSearch(searchInput), 300);
     return () => clearTimeout(t);
   }, [searchInput]);
-  useEffect(() => {
-    adminApi.getProducts({ per_page: 500 }).then(r => setProducts(r.data.data)).catch(() => {});
+  const fetchProducts = useCallback(() => {
+    adminApi.getProducts({ per_page: 1000, sort: 'name' }).then(r => setProducts(r.data.data)).catch(() => {});
   }, []);
+  useEffect(() => { fetchProducts(); }, [fetchProducts]);
+  useDataRefresh(useCallback((silent?: boolean) => { fetchWarranties(silent); fetchProducts(); }, [fetchWarranties, fetchProducts]));
 
-  const openCreate = () => {
+  const openCreate = useCallback(() => {
     setEditing(null);
     setForm(emptyForm);
+    setError('');
     setShowModal(true);
-  };
+  }, []);
+
+  // Dashboard shortcut: /admin/warranties?new=1
+  useEffect(() => {
+    if (searchParams.get('new') === '1') {
+      openCreate();
+      setSearchParams(prev => { const n = new URLSearchParams(prev); n.delete('new'); return n; }, { replace: true });
+    }
+  }, [searchParams, openCreate, setSearchParams]);
 
   const openEdit = (w: Warranty) => {
     setEditing(w);
@@ -121,12 +162,14 @@ export default function AdminWarranties() {
       warranty_end_date: w.warranty_end_date.slice(0, 10),
       notes: w.notes ?? '',
     });
+    setError('');
     setShowModal(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setError('');
     const payload = {
       product_id: Number(form.product_id),
       client_name: form.client_name,
@@ -145,13 +188,18 @@ export default function AdminWarranties() {
       }
       setShowModal(false);
       fetchWarranties(true);
-    } catch { /* validation errors handled by api */ }
-    finally { setSaving(false); }
+    } catch (err) {
+      setError(apiError(err));
+    } finally { setSaving(false); }
   };
 
   const handleDelete = async (id: number) => {
     if (!confirm('Supprimer cette garantie ?')) return;
-    await adminApi.deleteWarranty(id);
+    try {
+      await adminApi.deleteWarranty(id);
+    } catch (err) {
+      alert(apiError(err));
+    }
     fetchWarranties(true);
   };
 
@@ -169,15 +217,47 @@ export default function AdminWarranties() {
       setVoidTarget(null);
       setDetail(null);
       fetchWarranties(true);
-    } catch { /* validation errors handled by api */ }
-    finally { setVoiding(false); }
+    } catch (err) {
+      alert(apiError(err));
+    } finally { setVoiding(false); }
   };
 
   const handleRestore = async (id: number) => {
-    await adminApi.restoreWarranty(id);
+    try {
+      await adminApi.restoreWarranty(id);
+    } catch (err) {
+      alert(apiError(err));
+    }
     setDetail(null);
     fetchWarranties(true);
   };
+
+  const iconBtn: React.CSSProperties = { padding: '0.35rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' };
+  const hover = (color: string) => ({
+    onMouseEnter: (e: React.MouseEvent) => ((e.currentTarget as HTMLElement).style.color = color),
+    onMouseLeave: (e: React.MouseEvent) => ((e.currentTarget as HTMLElement).style.color = 'var(--dim)'),
+  });
+  const statusPill = (w: Warranty) => {
+    const { label, bg, color, Icon } = statusMeta(w);
+    return (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.62rem', fontWeight: 700, padding: '0.25rem 0.55rem', background: bg, color, whiteSpace: 'nowrap' }}>
+        <Icon size={11} />
+        {label}
+      </span>
+    );
+  };
+  const rowActions = (w: Warranty) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '0.15rem', justifyContent: 'flex-end' }}>
+      <button aria-label="Voir le détail" className="icon-btn" onClick={() => setDetail(w)} style={iconBtn} {...hover('var(--accent)')}><Eye size={14} /></button>
+      <button aria-label="Modifier" className="icon-btn" onClick={() => openEdit(w)} style={iconBtn} {...hover('var(--accent)')}><Pencil size={14} /></button>
+      {w.is_voided ? (
+        <button aria-label="Restaurer la garantie" title="Restaurer la garantie" className="icon-btn" onClick={() => handleRestore(w.id)} style={iconBtn} {...hover('var(--accent)')}><RotateCcw size={14} /></button>
+      ) : (
+        <button aria-label="Annuler la garantie" title="Annuler la garantie (réparation non autorisée)" className="icon-btn" onClick={() => openVoid(w)} style={iconBtn} {...hover('#f87171')}><ShieldOff size={14} /></button>
+      )}
+      <button aria-label="Supprimer" className="icon-btn" onClick={() => handleDelete(w.id)} style={iconBtn} {...hover('#f87171')}><Trash2 size={14} /></button>
+    </div>
+  );
 
   return (
     <div>
@@ -193,9 +273,11 @@ export default function AdminWarranties() {
 
       {/* Search + status filter */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
-        <div style={{ position: 'relative', flex: '1 1 18rem', minWidth: '16rem' }}>
+        <div style={{ position: 'relative', flex: '1 1 18rem', minWidth: 'min(16rem, 100%)' }}>
           <Search size={14} color="var(--dim)" style={{ position: 'absolute', left: '0.8rem', top: '50%', transform: 'translateY(-50%)' }} />
           <input
+            type="search"
+            aria-label="Rechercher une garantie"
             placeholder="Rechercher par client, référence ou N° châssis..."
             style={{ ...inputStyle, paddingLeft: '2.2rem' }}
             value={searchInput}
@@ -204,13 +286,13 @@ export default function AdminWarranties() {
             onBlur={blurAccent}
           />
         </div>
-        <div style={{ display: 'flex', gap: '0.4rem' }}>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
           {statusTabs.map(tab => (
             <button
               key={tab.key}
               onClick={() => setStatusFilter(tab.key)}
               style={{
-                padding: '0.55rem 0.9rem', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer',
+                padding: '0.55rem 0.9rem', minHeight: '2.5rem', fontSize: '0.72rem', fontWeight: 600, cursor: 'pointer',
                 border: '1px solid var(--border)',
                 background: statusFilter === tab.key ? 'var(--accent)' : 'var(--surface)',
                 color: statusFilter === tab.key ? 'var(--deep)' : 'var(--dim)',
@@ -222,125 +304,101 @@ export default function AdminWarranties() {
         </div>
       </div>
 
-      <div style={{ border: '1px solid var(--border)', overflowX: 'auto' }}>
-        <table style={{ width: '100%', fontSize: '0.85rem', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-              {['Produit', 'Client', 'Référence', 'N° Châssis', 'Fin de garantie', 'Statut', ''].map(h => (
-                <th key={h} style={{ textAlign: 'left', padding: '0.85rem 1.1rem', fontSize: '0.65rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--dim)' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
-                  {Array.from({ length: 7 }).map((_, j) => (
-                    <td key={j} style={{ padding: '0.85rem 1.1rem' }}>
-                      <div style={{ height: '0.7rem', width: j === 0 ? '70%' : '50%', background: 'var(--border)' }} />
-                    </td>
+      {!loading && warranties?.data.length === 0 ? (
+        <div style={{ border: '1px solid var(--border)', background: 'var(--surface)', padding: '2.5rem 1rem', textAlign: 'center', fontSize: '0.85rem', color: 'var(--dim)' }}>
+          Aucune garantie trouvée.
+        </div>
+      ) : (
+        <>
+          {/* Phones: cards */}
+          <div className="md:hidden flex flex-col" style={{ gap: '1px', border: '1px solid var(--border)', background: 'var(--border)' }}>
+            {loading ? Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} style={{ background: 'var(--surface)', padding: '0.9rem' }}>
+                <div style={{ height: '0.8rem', width: '60%', background: 'var(--border)', marginBottom: '0.5rem' }} />
+                <div style={{ height: '0.7rem', width: '40%', background: 'var(--border)' }} />
+              </div>
+            )) : warranties?.data.map(w => (
+              <div key={w.id} style={{ background: 'var(--surface)', padding: '0.9rem' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.7rem' }}>
+                  {w.product?.image_url && (
+                    <img src={w.product.image_url} alt="" loading="lazy" style={{ width: '2.75rem', height: '2.75rem', objectFit: 'contain', background: 'var(--deep)', flexShrink: 0, border: '1px solid var(--border)' }} />
+                  )}
+                  <button onClick={() => setDetail(w)} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
+                    <p style={{ fontWeight: 600, color: 'var(--text)', fontSize: '0.85rem', wordBreak: 'break-word' }}>
+                      {w.client_name} <PendingBadge show={w._pending} />
+                    </p>
+                    <p style={{ fontSize: '0.72rem', color: 'var(--dim)', marginTop: '0.15rem' }}>{w.product?.name ?? '—'}</p>
+                    <p style={{ fontSize: '0.7rem', color: 'var(--muted)', marginTop: '0.15rem', wordBreak: 'break-all' }}>
+                      Réf. {w.reference} · Châssis {w.chassis_number}
+                    </p>
+                  </button>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    {statusPill(w)}
+                    <span style={{ fontSize: '0.7rem', color: 'var(--dim)' }}>Fin : {formatDate(w.warranty_end_date)}</span>
+                  </div>
+                  {rowActions(w)}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Tablets & computers: table */}
+          <div className="hidden md:block" style={{ border: '1px solid var(--border)', overflowX: 'auto' }}>
+            <table style={{ width: '100%', fontSize: '0.85rem', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+                  {['Produit', 'Client', 'Référence', 'N° Châssis', 'Fin de garantie', 'Statut', ''].map(h => (
+                    <th key={h} style={{ textAlign: 'left', padding: '0.85rem 1.1rem', fontSize: '0.65rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--dim)' }}>{h}</th>
                   ))}
                 </tr>
-              ))
-            ) : warranties?.data.length === 0 ? (
-              <tr>
-                <td colSpan={7} style={{ padding: '2.5rem', textAlign: 'center', fontSize: '0.85rem', color: 'var(--dim)' }}>
-                  Aucune garantie trouvée.
-                </td>
-              </tr>
-            ) : warranties?.data.map(w => (
-              <tr key={w.id} style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
-                <td style={{ padding: '0.85rem 1.1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    {w.product?.image_url && (
-                      <img src={w.product.image_url} alt="" style={{ width: '2rem', height: '2rem', objectFit: 'cover', flexShrink: 0 }} />
-                    )}
-                    <span style={{ fontWeight: 600, color: 'var(--text)' }}>{w.product?.name ?? '—'}</span>
-                  </div>
-                </td>
-                <td style={{ padding: '0.85rem 1.1rem' }}>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--text)' }}>{w.client_name}</p>
-                  {w.client_phone && <p style={{ fontSize: '0.72rem', color: 'var(--dim)', marginTop: '0.15rem' }}>{w.client_phone}</p>}
-                </td>
-                <td style={{ padding: '0.85rem 1.1rem', fontSize: '0.78rem', color: 'var(--dim)' }}>{w.reference}</td>
-                <td style={{ padding: '0.85rem 1.1rem', fontSize: '0.78rem', color: 'var(--dim)' }}>{w.chassis_number}</td>
-                <td style={{ padding: '0.85rem 1.1rem', fontSize: '0.78rem', color: 'var(--text)' }}>{formatDate(w.warranty_end_date)}</td>
-                <td style={{ padding: '0.85rem 1.1rem' }}>
-                  {(() => {
-                    const { label, bg, color, Icon } = statusMeta(w);
-                    return (
-                      <span style={{
-                        display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
-                        fontSize: '0.62rem', fontWeight: 700, padding: '0.25rem 0.55rem',
-                        background: bg, color,
-                      }}>
-                        <Icon size={11} />
-                        {label}
-                      </span>
-                    );
-                  })()}
-                </td>
-                <td style={{ padding: '0.85rem 1.1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                    <button onClick={() => setDetail(w)} style={{ padding: '0.35rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}
-                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = 'var(--accent)')}
-                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--dim)')}>
-                      <Eye size={13} />
-                    </button>
-                    <button onClick={() => openEdit(w)} style={{ padding: '0.35rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}
-                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = 'var(--accent)')}
-                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--dim)')}>
-                      <Pencil size={13} />
-                    </button>
-                    {w.is_voided ? (
-                      <button onClick={() => handleRestore(w.id)} title="Restaurer la garantie" style={{ padding: '0.35rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}
-                        onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = 'var(--accent)')}
-                        onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--dim)')}>
-                        <RotateCcw size={13} />
-                      </button>
-                    ) : (
-                      <button onClick={() => openVoid(w)} title="Annuler la garantie (réparation non autorisée)" style={{ padding: '0.35rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}
-                        onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#f87171')}
-                        onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--dim)')}>
-                        <ShieldOff size={13} />
-                      </button>
-                    )}
-                    <button onClick={() => handleDelete(w.id)} style={{ padding: '0.35rem', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}
-                      onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = '#f87171')}
-                      onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = 'var(--dim)')}>
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Pagination */}
-      {warranties && warranties.last_page > 1 && (
-        <div style={{ display: 'flex', gap: '0.4rem', marginTop: '1.25rem' }}>
-          {Array.from({ length: warranties.last_page }, (_, i) => i + 1).map(p => (
-            <button
-              key={p}
-              onClick={() => setPage(p)}
-              style={{
-                width: '2rem', height: '2rem', fontSize: '0.75rem', border: '1px solid var(--border)', cursor: 'pointer',
-                background: p === page ? 'var(--accent)' : 'var(--surface)',
-                color: p === page ? 'var(--deep)' : 'var(--dim)',
-              }}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
+              </thead>
+              <tbody>
+                {loading ? (
+                  Array.from({ length: 5 }).map((_, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid var(--border)' }}>
+                      {Array.from({ length: 7 }).map((_, j) => (
+                        <td key={j} style={{ padding: '0.85rem 1.1rem' }}>
+                          <div style={{ height: '0.7rem', width: j === 0 ? '70%' : '50%', background: 'var(--border)' }} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))
+                ) : warranties?.data.map(w => (
+                  <tr key={w.id} style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: '0.85rem 1.1rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                        {w.product?.image_url && (
+                          <img src={w.product.image_url} alt="" loading="lazy" style={{ width: '2rem', height: '2rem', objectFit: 'contain', background: 'var(--deep)', flexShrink: 0 }} />
+                        )}
+                        <span style={{ fontWeight: 600, color: 'var(--text)' }}>{w.product?.name ?? '—'}</span>
+                        <PendingBadge show={w._pending} />
+                      </div>
+                    </td>
+                    <td style={{ padding: '0.85rem 1.1rem' }}>
+                      <p style={{ fontSize: '0.8rem', color: 'var(--text)' }}>{w.client_name}</p>
+                      {w.client_phone && <p style={{ fontSize: '0.72rem', color: 'var(--dim)', marginTop: '0.15rem' }}>{w.client_phone}</p>}
+                    </td>
+                    <td style={{ padding: '0.85rem 1.1rem', fontSize: '0.78rem', color: 'var(--dim)' }}>{w.reference}</td>
+                    <td style={{ padding: '0.85rem 1.1rem', fontSize: '0.78rem', color: 'var(--dim)' }}>{w.chassis_number}</td>
+                    <td style={{ padding: '0.85rem 1.1rem', fontSize: '0.78rem', color: 'var(--text)', whiteSpace: 'nowrap' }}>{formatDate(w.warranty_end_date)}</td>
+                    <td style={{ padding: '0.85rem 1.1rem' }}>{statusPill(w)}</td>
+                    <td style={{ padding: '0.85rem 1.1rem' }}>{rowActions(w)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
+
+      {warranties && <Pagination page={page} lastPage={warranties.last_page} onChange={setPage} />}
 
       {/* Create / Edit modal */}
       {showModal && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'rgba(0,0,0,0.8)' }}>
-          <div style={{ width: '100%', maxWidth: '38rem', maxHeight: '90vh', overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--border)' }}>
+        <div className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'rgba(0,0,0,0.8)' }}>
+          <div className="admin-modal" style={{ width: '100%', maxWidth: '38rem', maxHeight: '90vh', overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--border)' }}>
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.1rem 1.5rem',
               position: 'sticky', top: 0, zIndex: 10, background: 'var(--surface)', borderBottom: '1px solid var(--border)',
@@ -348,11 +406,16 @@ export default function AdminWarranties() {
               <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text)' }}>
                 {editing ? 'Modifier la garantie' : 'Nouvelle garantie'}
               </h3>
-              <button onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}>
+              <button aria-label="Fermer" className="icon-btn" onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}>
                 <X size={18} />
               </button>
             </div>
             <form onSubmit={handleSave} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {error && (
+                <div role="alert" style={{ background: 'rgba(248,113,113,0.08)', border: '1px solid rgba(248,113,113,0.3)', padding: '0.7rem 0.9rem', fontSize: '0.78rem', color: '#f87171' }}>
+                  {error}
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: '1rem' }}>
                 <div className="sm:col-span-2">
                   <label style={labelStyle}>Produit *</label>
@@ -397,7 +460,7 @@ export default function AdminWarranties() {
                     onFocus={focusAccent} onBlur={blurAccent} />
                 </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', paddingTop: '0.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', paddingTop: '0.5rem', flexWrap: 'wrap' }}>
                 <button type="button" onClick={() => setShowModal(false)} className="btn-outline" style={{ fontSize: '0.65rem' }}>Annuler</button>
                 <button type="submit" disabled={saving} className="btn-primary" style={{ fontSize: '0.65rem', opacity: saving ? 0.6 : 1 }}>
                   {saving ? 'Enregistrement...' : 'Enregistrer'}
@@ -410,21 +473,21 @@ export default function AdminWarranties() {
 
       {/* Detail modal (read-only) */}
       {detail && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'rgba(0,0,0,0.8)' }}>
-          <div style={{ width: '100%', maxWidth: '32rem', maxHeight: '90vh', overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--border)' }}>
+        <div className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'rgba(0,0,0,0.8)' }}>
+          <div className="admin-modal" style={{ width: '100%', maxWidth: '32rem', maxHeight: '90vh', overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--border)' }}>
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.1rem 1.5rem',
               position: 'sticky', top: 0, zIndex: 10, background: 'var(--surface)', borderBottom: '1px solid var(--border)',
             }}>
               <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text)' }}>Détail de la garantie</h3>
-              <button onClick={() => setDetail(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}>
+              <button aria-label="Fermer" className="icon-btn" onClick={() => setDetail(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}>
                 <X size={18} />
               </button>
             </div>
             <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                 {detail.product?.image_url && (
-                  <img src={detail.product.image_url} alt="" style={{ width: '3.5rem', height: '3.5rem', objectFit: 'cover', border: '1px solid var(--border)' }} />
+                  <img src={detail.product.image_url} alt="" style={{ width: '3.5rem', height: '3.5rem', objectFit: 'contain', background: 'var(--deep)', border: '1px solid var(--border)' }} />
                 )}
                 <div>
                   <p style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text)' }}>{detail.product?.name ?? '—'}</p>
@@ -458,7 +521,7 @@ export default function AdminWarranties() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2" style={{ gap: '0.9rem' }}>
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-2" style={{ gap: '0.9rem' }}>
                 {[
                   { label: 'Client', value: detail.client_name },
                   { label: 'Téléphone', value: detail.client_phone ?? '—' },
@@ -503,8 +566,8 @@ export default function AdminWarranties() {
 
       {/* Void confirmation modal */}
       {voidTarget && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'rgba(0,0,0,0.85)' }}>
-          <div style={{ width: '100%', maxWidth: '28rem', background: 'var(--surface)', border: '1px solid var(--border)' }}>
+        <div className="admin-modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', background: 'rgba(0,0,0,0.85)' }}>
+          <div className="admin-modal" style={{ width: '100%', maxWidth: '28rem', maxHeight: '90vh', overflowY: 'auto', background: 'var(--surface)', border: '1px solid var(--border)' }}>
             <div style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1.1rem 1.5rem',
               borderBottom: '1px solid var(--border)',
@@ -512,7 +575,7 @@ export default function AdminWarranties() {
               <h3 style={{ fontSize: '1rem', fontWeight: 600, color: '#f87171', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <ShieldOff size={16} /> Annuler la garantie
               </h3>
-              <button onClick={() => setVoidTarget(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}>
+              <button aria-label="Fermer" className="icon-btn" onClick={() => setVoidTarget(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--dim)' }}>
                 <X size={18} />
               </button>
             </div>
@@ -535,7 +598,7 @@ export default function AdminWarranties() {
                   onBlur={blurAccent}
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', paddingTop: '0.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', paddingTop: '0.5rem', flexWrap: 'wrap' }}>
                 <button type="button" onClick={() => setVoidTarget(null)} className="btn-outline" style={{ fontSize: '0.65rem' }}>Annuler</button>
                 <button type="submit" disabled={voiding} style={{
                   display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.65rem 1.25rem',

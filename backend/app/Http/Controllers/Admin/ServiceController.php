@@ -18,10 +18,10 @@ class ServiceController extends Controller
     {
         $validated = $request->validate([
             'title'       => 'required|string|max:150',
-            'description' => 'required|string',
+            'description' => 'required|string|max:5000',
             'icon'        => 'nullable|string|max:50',
             'is_active'   => 'boolean',
-            'order'       => 'integer|min:0',
+            'order'       => 'integer|min:0|max:999',
         ]);
 
         $service = Service::create($validated);
@@ -38,10 +38,10 @@ class ServiceController extends Controller
     {
         $validated = $request->validate([
             'title'       => 'sometimes|string|max:150',
-            'description' => 'sometimes|string',
+            'description' => 'sometimes|string|max:5000',
             'icon'        => 'nullable|string|max:50',
             'is_active'   => 'boolean',
-            'order'       => 'integer|min:0',
+            'order'       => 'integer|min:0|max:999',
         ]);
 
         $service->update($validated);

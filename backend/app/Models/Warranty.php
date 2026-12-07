@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Warranty extends Model
 {
+    /** Window for the "Expire bientôt" filter / dashboard card. Mirrored in the frontend. */
+    public const EXPIRING_SOON_DAYS = 30;
+
     protected $fillable = [
         'product_id', 'client_name', 'client_phone', 'reference', 'chassis_number',
         'warranty_start_date', 'warranty_end_date', 'notes',

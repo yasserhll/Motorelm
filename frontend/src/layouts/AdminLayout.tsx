@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Package, FolderOpen, Settings, MessageSquare, ShieldCheck, Users, LogOut, ExternalLink, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Package, FolderOpen, Settings, MessageSquare, ShieldCheck, Users, LogOut, ExternalLink, Menu, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Logo from '../components/Logo';
+import { SyncIndicator, SyncBanner, SyncPanel } from '../components/admin/SyncStatus';
+import { getState } from '../lib/offline/engine';
 
 const adminNav: { to: string; icon: typeof LayoutDashboard; label: string; adminOnly?: boolean }[] = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Tableau de bord' },
+  { to: '/admin/orders',    icon: ShoppingBag,     label: 'Commandes' },
   { to: '/admin/products',  icon: Package,         label: 'Produits' },
   { to: '/admin/categories',icon: FolderOpen,       label: 'Catégories' },
   { to: '/admin/services',  icon: Settings,         label: 'Services' },
@@ -19,13 +22,32 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('admin_sidebar_open') !== 'false');
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try { return localStorage.getItem('admin_sidebar_open') !== 'false'; } catch { return true; }
+  });
+  const [syncPanel, setSyncPanel] = useState(false);
 
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
-  useEffect(() => { localStorage.setItem('admin_sidebar_open', String(sidebarOpen)); }, [sidebarOpen]);
+  useEffect(() => {
+    try { localStorage.setItem('admin_sidebar_open', String(sidebarOpen)); } catch { /* ignore */ }
+  }, [sidebarOpen]);
 
   const handleLogout = async () => {
-    await logout();
+    try {
+      await logout();
+    } catch {
+      // Some changes made offline haven't reached the server yet.
+      const { pending, failed } = getState();
+      const count = pending + failed.length;
+      const ok = confirm(
+        `${count} modification(s) n'ont pas encore été envoyées au serveur.\n\n`
+        + 'Si vous vous déconnectez maintenant, elles seront définitivement perdues.\n'
+        + 'Conseil : annulez, attendez le retour de la connexion, puis déconnectez-vous.\n\n'
+        + 'Se déconnecter quand même ?',
+      );
+      if (!ok) return;
+      await logout(true);
+    }
     navigate('/admin/login');
   };
 
@@ -33,17 +55,20 @@ export default function AdminLayout() {
     <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--deep)' }}>
       {/* Mobile top bar */}
       <div
-        className="lg:hidden flex"
+        className="lg:hidden flex admin-topbar"
         style={{
           position: 'fixed', top: 0, left: 0, right: 0, zIndex: 60,
-          alignItems: 'center', justifyContent: 'space-between',
-          padding: '0.85rem 1.25rem', background: 'var(--surface)', borderBottom: '1px solid var(--border)',
+          alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem',
+          background: 'var(--surface)', borderBottom: '1px solid var(--border)',
         }}
       >
         <Logo size="sm" />
+        <div style={{ flex: 1 }} />
+        <SyncIndicator onClick={() => setSyncPanel(true)} />
         <button
           onClick={() => setMenuOpen(o => !o)}
           aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+          className="icon-btn"
           style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: '0.4rem' }}
         >
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -77,7 +102,7 @@ export default function AdminLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`admin-sidebar${menuOpen ? ' mobile-open' : ''}${sidebarOpen ? ' desktop-open' : ''}`}
+        className={`admin-sidebar admin-safe${menuOpen ? ' mobile-open' : ''}${sidebarOpen ? ' desktop-open' : ''}`}
         style={{
           width: '15.5rem', maxWidth: '80vw', position: 'fixed', top: 0, bottom: 0, left: 0, zIndex: 50,
           display: 'flex', flexDirection: 'column',
@@ -87,7 +112,8 @@ export default function AdminLayout() {
         <div style={{ padding: '1.25rem 1.25rem', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <div>
             <Logo size="sm" />
-            <span className="eyebrow" style={{ display: 'block', marginTop: '0.85rem', marginBottom: 0 }}>Espace Admin</span>
+            <span className="eyebrow" style={{ display: 'block', marginTop: '0.85rem', marginBottom: '0.75rem' }}>Espace Admin</span>
+            <SyncIndicator onClick={() => { setMenuOpen(false); setSyncPanel(true); }} />
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
@@ -163,12 +189,15 @@ export default function AdminLayout() {
       {/* Main content */}
       <div
         className={`admin-main ${sidebarOpen ? 'lg:ml-[15.5rem]' : 'lg:ml-0'}`}
-        style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, paddingTop: '3.75rem' }}
+        style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}
       >
-        <main style={{ flex: 1, padding: '1.5rem', overflowY: 'auto', overflowX: 'hidden' }}>
+        <main className="admin-content" style={{ flex: 1, overflowX: 'hidden' }}>
+          <SyncBanner onDetails={() => setSyncPanel(true)} />
           <Outlet />
         </main>
       </div>
+
+      {syncPanel && <SyncPanel onClose={() => setSyncPanel(false)} />}
     </div>
   );
 }

@@ -4,12 +4,14 @@ use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\ContactController as AdminContactController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ServiceController as AdminServiceController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Admin\WarrantyController as AdminWarrantyController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ContactController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ServiceController;
 use Illuminate\Support\Facades\Route;
@@ -36,6 +38,11 @@ Route::prefix('v1')->middleware(['throttle:60,1'])->group(function () {
     // Contact: strict rate limit — 5 messages per 10 minutes per IP (anti-spam)
     Route::post('/contact', [ContactController::class, 'store'])
         ->middleware('throttle:5,10');
+
+    // Checkout (cash on delivery): 10 orders / 10 min per IP. 'idempotent':
+    // a double click or a retry on a weak connection never creates 2 orders.
+    Route::post('/orders', [OrderController::class, 'store'])
+        ->middleware(['throttle:10,10', 'idempotent']);
 });
 
 // ─── Admin ─────────────────────────────────────────────────────────────────────
@@ -48,7 +55,9 @@ Route::prefix('admin')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1');
 
-    Route::middleware(['auth:sanctum', 'active'])->group(function () {
+    // 'idempotent': write requests replayed by the offline sync (same
+    // Idempotency-Key) are applied only once — see Middleware\Idempotency.
+    Route::middleware(['auth:sanctum', 'active', 'idempotent'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
 
@@ -60,6 +69,11 @@ Route::prefix('admin')->group(function () {
         Route::apiResource('/warranties', AdminWarrantyController::class);
         Route::post('/warranties/{warranty}/void', [AdminWarrantyController::class, 'void']);
         Route::post('/warranties/{warranty}/restore', [AdminWarrantyController::class, 'restore']);
+
+        Route::get('/orders', [AdminOrderController::class, 'index']);
+        Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
+        Route::put('/orders/{order}', [AdminOrderController::class, 'update']);
+        Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy']);
 
         Route::get('/messages', [AdminContactController::class, 'index']);
         Route::get('/messages/{contactMessage}', [AdminContactController::class, 'show']);

@@ -13,8 +13,9 @@ class WarrantyController extends Controller
     {
         $request->validate([
             'search' => 'nullable|string|max:100',
-            'status' => 'nullable|in:active,expired,voided',
-            'page'   => 'nullable|integer|min:1|max:1000',
+            'status'   => 'nullable|in:active,expiring,expired,voided',
+            'page'     => 'nullable|integer|min:1|max:1000',
+            'per_page' => 'nullable|integer|min:1|max:1000',
         ]);
 
         $warranties = Warranty::with('product', 'voidedByUser')
@@ -27,10 +28,15 @@ class WarrantyController extends Controller
                 });
             })
             ->when($request->status === 'active', fn($q) => $q->where('is_voided', false)->where('warranty_end_date', '>=', now()->startOfDay()))
+            // "Expire bientôt": still valid, but ends within the next 30 days
+            ->when($request->status === 'expiring', fn($q) => $q->where('is_voided', false)
+                ->where('warranty_end_date', '>=', now()->startOfDay())
+                ->where('warranty_end_date', '<=', now()->startOfDay()->addDays(Warranty::EXPIRING_SOON_DAYS)))
             ->when($request->status === 'expired', fn($q) => $q->where('is_voided', false)->where('warranty_end_date', '<', now()->startOfDay()))
             ->when($request->status === 'voided', fn($q) => $q->where('is_voided', true))
             ->orderByDesc('warranty_end_date')
-            ->paginate(15);
+            ->orderByDesc('id')
+            ->paginate($request->integer('per_page', 15));
 
         return response()->json($warranties);
     }

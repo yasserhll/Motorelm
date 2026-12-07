@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Phone, MapPin, Send, CheckCircle } from 'lucide-react';
 import { publicApi } from '../lib/api';
+import { isNetworkError } from '../lib/http';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 
 function FacebookIcon({ size = 16, color = 'currentColor' }: { size?: number; color?: string }) {
@@ -47,7 +48,9 @@ export default function Contact() {
       setForm({ name: '', email: '', phone: '', subject: '', message: '' });
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { message?: string } } };
-      if (axiosErr.response?.status === 429) {
+      if (isNetworkError(err)) {
+        setError('Connexion impossible. Vérifiez votre connexion internet puis réessayez — votre message est toujours dans le formulaire.');
+      } else if (axiosErr.response?.status === 429) {
         setError('Trop de messages envoyés. Veuillez réessayer dans quelques minutes.');
       } else {
         setError(axiosErr.response?.data?.message ?? 'Une erreur est survenue. Veuillez réessayer.');
@@ -160,6 +163,8 @@ export default function Contact() {
                       <label style={labelStyle}>Nom complet *</label>
                       <input
                         required
+                        autoComplete="name"
+                        maxLength={100}
                         style={inputStyle}
                         value={form.name}
                         onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
@@ -172,6 +177,9 @@ export default function Contact() {
                       <input
                         required
                         type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        maxLength={150}
                         style={inputStyle}
                         value={form.email}
                         onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
@@ -185,6 +193,12 @@ export default function Contact() {
                     <div>
                       <label style={labelStyle}>Téléphone</label>
                       <input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        maxLength={20}
+                        pattern="[0-9+\s\-\(\)\.]*"
+                        title="Chiffres, espaces, +, -, ( ) uniquement"
                         style={inputStyle}
                         value={form.phone}
                         onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
@@ -196,6 +210,7 @@ export default function Contact() {
                       <label style={labelStyle}>Sujet *</label>
                       <input
                         required
+                        maxLength={200}
                         style={inputStyle}
                         value={form.subject}
                         onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
@@ -210,6 +225,9 @@ export default function Contact() {
                     <textarea
                       required
                       rows={5}
+                      minLength={10}
+                      maxLength={2000}
+                      placeholder="Votre message (10 caractères minimum)"
                       style={{ ...inputStyle, resize: 'vertical' }}
                       value={form.message}
                       onChange={e => setForm(f => ({ ...f, message: e.target.value }))}

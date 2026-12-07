@@ -32,7 +32,7 @@ class CategoryController extends Controller
             'image'       => 'nullable|file|mimes:' . self::ALLOWED_MIMES . '|max:' . self::MAX_IMAGE_KB,
         ]);
 
-        $validated['slug'] = Str::slug($validated['name']);
+        $validated['slug'] = $this->uniqueSlug($validated['name']);
 
         if ($request->hasFile('image')) {
             $validated['image'] = $this->storeSecureImage($request, 'categories');
@@ -59,8 +59,8 @@ class CategoryController extends Controller
             'image'       => 'nullable|file|mimes:' . self::ALLOWED_MIMES . '|max:' . self::MAX_IMAGE_KB,
         ]);
 
-        if (isset($validated['name'])) {
-            $validated['slug'] = Str::slug($validated['name']);
+        if (isset($validated['name']) && $validated['name'] !== $category->name) {
+            $validated['slug'] = $this->uniqueSlug($validated['name'], $category->id);
         }
 
         if ($request->hasFile('image')) {
@@ -77,6 +77,16 @@ class CategoryController extends Controller
 
     public function destroy(Category $category): JsonResponse
     {
+        // The DB would cascade-delete every product (and their warranties):
+        // refuse while the category still contains products.
+        $count = $category->products()->count();
+        if ($count > 0) {
+            return response()->json([
+                'message' => "Impossible de supprimer « {$category->name} » : elle contient {$count} produit(s). "
+                    . 'Déplacez-les dans une autre catégorie ou désactivez la catégorie.',
+            ], 422);
+        }
+
         if ($category->image) {
             Storage::disk('public')->delete($category->image);
         }
@@ -84,6 +94,19 @@ class CategoryController extends Controller
         $category->delete();
 
         return response()->json(['message' => 'Catégorie supprimée.']);
+    }
+
+    /** "Motos" → motos, then motos-2, motos-3… if already taken (slug is unique). */
+    private function uniqueSlug(string $name, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($name) ?: 'categorie';
+        $slug = $base;
+        $i = 2;
+        while (Category::where('slug', $slug)->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))->exists()) {
+            $slug = $base . '-' . $i++;
+        }
+
+        return $slug;
     }
 
     private function storeSecureImage(Request $request, string $folder): string

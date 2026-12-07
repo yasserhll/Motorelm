@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Zap, ChevronLeft, ChevronRight, Package, Tag, Calendar, CheckCircle, XCircle, Download } from 'lucide-react';
+import { Zap, ChevronLeft, ChevronRight, Package, Tag, Calendar, CheckCircle, XCircle, Download, ShoppingCart, Minus, Plus, Check } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useCart } from '../contexts/CartContext';
 import { publicApi } from '../lib/api';
 import type { Product } from '../types';
 
@@ -14,6 +16,10 @@ export default function ProductDetail() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [activeImage, setActiveImage] = useState<string | null>(null);
+  const [qty, setQty] = useState(1);
+  const [added, setAdded] = useState(false);
+  const { add, items } = useCart();
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!slug) return;
@@ -21,6 +27,7 @@ export default function ProductDetail() {
       .then(r => {
         setProduct(r.data);
         setActiveImage(r.data.image_url ?? r.data.image_urls?.[0] ?? null);
+        document.title = `${r.data.name} · MOTORELM`;
       })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
@@ -49,7 +56,7 @@ export default function ProductDetail() {
 
   return (
     <div style={{ background: 'var(--deep)', minHeight: '100vh' }}>
-      <div className="max-w-[1600px] mx-auto" style={{ padding: '9.5rem 2rem 4.5rem' }}>
+      <div className="max-w-[1600px] mx-auto" style={{ padding: '8rem clamp(1rem, 4vw, 2rem) 4.5rem' }}>
 
         <Link
           to="/products"
@@ -80,7 +87,7 @@ export default function ProductDetail() {
               background: 'var(--surface)', border: '1px solid var(--border)',
             }}>
               {activeImage ? (
-                <img src={activeImage} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src={activeImage} alt={product.name} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
               ) : (
                 <div style={{ color: 'var(--border)', textAlign: 'center' }}>
                   <Package size={64} />
@@ -134,7 +141,7 @@ export default function ProductDetail() {
                       border: activeImage === url ? '2px solid var(--accent)' : '1px solid var(--border)',
                     }}
                   >
-                    <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
                   </button>
                 ))}
               </div>
@@ -244,18 +251,57 @@ export default function ProductDetail() {
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: '0.85rem', marginTop: '2.25rem' }}>
-              <a
-                href={`/api/v1/products/${product.slug}/devis`}
-                className="btn-primary"
-                style={{ flex: 1, justifyContent: 'center' }}
-              >
-                <Download size={15} /> Télécharger le devis
-              </a>
-              <Link to="/contact" className="btn-outline" style={{ flex: 1, justifyContent: 'center' }}>
-                Nous contacter
-              </Link>
-            </div>
+            {/* Order */}
+            {(() => {
+              const canOrder = product.is_available && product.stock > 0;
+              const inCart = items.find(i => i.product_id === product.id)?.quantity ?? 0;
+              const maxQty = Math.max(0, Math.min(product.stock - inCart, 99));
+              const addToCart = (goToCart: boolean) => {
+                if (maxQty < 1) { navigate('/cart'); return; }
+                add(product, Math.min(qty, maxQty));
+                setQty(1);
+                if (goToCart) navigate('/cart');
+                else { setAdded(true); setTimeout(() => setAdded(false), 2500); }
+              };
+              return (
+                <div style={{ marginTop: '2.25rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  {canOrder ? (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.7rem', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--dim)' }}>Quantité</span>
+                        <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border)' }}>
+                          <button aria-label="Diminuer la quantité" className="icon-btn" disabled={qty <= 1} onClick={() => setQty(q => Math.max(1, q - 1))}
+                            style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', opacity: qty <= 1 ? 0.35 : 1 }}><Minus size={15} /></button>
+                          <span aria-live="polite" style={{ minWidth: '2.25rem', textAlign: 'center', color: 'var(--text)', fontWeight: 700 }}>{qty}</span>
+                          <button aria-label="Augmenter la quantité" className="icon-btn" disabled={qty >= maxQty} onClick={() => setQty(q => Math.min(maxQty, q + 1))}
+                            style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', opacity: qty >= maxQty ? 0.35 : 1 }}><Plus size={15} /></button>
+                        </div>
+                        {product.stock <= 3 && <span style={{ fontSize: '0.75rem', color: '#fbbf24' }}>Plus que {product.stock} en stock</span>}
+                        {inCart > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--dim)' }}>({inCart} déjà dans le panier)</span>}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: '0.85rem' }}>
+                        <button onClick={() => addToCart(true)} className="btn-primary" style={{ justifyContent: 'center' }}>
+                          <ShoppingCart size={15} /> Commander
+                        </button>
+                        <button onClick={() => addToCart(false)} className="btn-outline" style={{ justifyContent: 'center', borderColor: added ? 'var(--accent)' : undefined, color: added ? 'var(--accent)' : undefined }}>
+                          {added ? <><Check size={15} /> Ajouté au panier</> : <><Plus size={15} /> Ajouter au panier</>}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p style={{ fontSize: '0.85rem', color: '#f87171', padding: '0.85rem 1rem', border: '1px solid rgba(248,113,113,0.3)', background: 'rgba(248,113,113,0.06)' }}>
+                      Ce produit est actuellement en rupture de stock. Téléchargez le devis ou contactez-nous pour connaître la date de disponibilité.
+                    </p>
+                  )}
+                  <a href={`/api/v1/products/${product.slug}/devis`} className="btn-outline" style={{ justifyContent: 'center' }}>
+                    <Download size={15} /> Télécharger le devis
+                  </a>
+                  {added && (
+                    <Link to="/cart" style={{ fontSize: '0.82rem', color: 'var(--accent)', textAlign: 'center' }}>Voir mon panier →</Link>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
           );

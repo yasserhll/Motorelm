@@ -11,51 +11,65 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ProductController extends Controller
 {
+    /** Products visible to the public: available AND in an active category. */
+    private function visible()
+    {
+        return Product::with('category')
+            ->where('is_available', true)
+            ->whereHas('category', fn($q) => $q->where('is_active', true));
+    }
+
     public function index(Request $request): JsonResponse
     {
-        $query = Product::with('category')->where('is_available', true);
+        $request->validate([
+            'search'        => 'nullable|string|max:100',
+            'category'      => 'nullable|integer|min:1',
+            'category_id'   => 'nullable|integer|min:1',
+            'category_type' => 'nullable|in:electric_motor,regular_motor,electric_scooter,accessory,spare_part',
+            'featured'      => 'nullable|boolean',
+            'sort'          => 'nullable|in:featured,recent,price_asc,price_desc,name',
+            'page'          => 'nullable|integer|min:1|max:1000',
+            'per_page'      => 'nullable|integer|min:1|max:48',
+        ]);
 
-        if ($request->category_id) {
-            $query->where('category_id', $request->category_id);
-        }
+        $categoryId = $request->integer('category') ?: $request->integer('category_id');
 
-        if ($request->category_type) {
-            $query->whereHas('category', fn($q) => $q->where('type', $request->category_type));
-        }
-
-        if ($request->featured) {
-            $query->where('is_featured', true);
-        }
-
-        if ($request->search) {
-            $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('brand', 'like', "%{$request->search}%")
-                  ->orWhere('description', 'like', "%{$request->search}%");
+        $query = $this->visible()
+            ->when($categoryId, fn($q) => $q->where('category_id', $categoryId))
+            ->when($request->filled('category_type'), fn($q) => $q->whereHas('category', fn($c) => $c->where('type', $request->category_type)))
+            ->when($request->boolean('featured'), fn($q) => $q->where('is_featured', true))
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $term = '%' . $request->search . '%';
+                $q->where(function ($q) use ($term) {
+                    $q->where('name', 'like', $term)
+                        ->orWhere('brand', 'like', $term)
+                        ->orWhere('model', 'like', $term)
+                        ->orWhere('description', 'like', $term);
+                });
             });
-        }
 
-        $products = $query->orderByDesc('is_featured')->orderByDesc('created_at')
-            ->paginate($request->per_page ?? 12);
+        match ($request->input('sort', 'featured')) {
+            'recent'     => $query->orderByDesc('created_at'),
+            'price_asc'  => $query->orderBy('price'),
+            'price_desc' => $query->orderByDesc('price'),
+            'name'       => $query->orderBy('name'),
+            default      => $query->orderByDesc('is_featured')->orderByDesc('created_at'),
+        };
+        $query->orderByDesc('id');
 
-        return response()->json($products);
+        return response()->json($query->paginate($request->integer('per_page', 12)));
     }
 
     public function show(string $slug): JsonResponse
     {
-        $product = Product::with('category')
-            ->where('slug', $slug)
-            ->where('is_available', true)
-            ->firstOrFail();
-
-        return response()->json($product);
+        return response()->json($this->visible()->where('slug', $slug)->firstOrFail());
     }
 
     public function featured(): JsonResponse
     {
-        $products = Product::with('category')
+        $products = $this->visible()
             ->where('is_featured', true)
-            ->where('is_available', true)
+            ->orderByDesc('created_at')
             ->take(8)
             ->get();
 
@@ -64,10 +78,7 @@ class ProductController extends Controller
 
     public function quote(string $slug): Response
     {
-        $product = Product::with('category')
-            ->where('slug', $slug)
-            ->where('is_available', true)
-            ->firstOrFail();
+        $product = $this->visible()->where('slug', $slug)->firstOrFail();
 
         $validityDays = 15;
 

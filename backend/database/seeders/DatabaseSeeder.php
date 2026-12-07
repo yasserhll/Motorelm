@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             'name'     => 'Admin MOTORELM',
             'email'    => 'admin@motorelm.ma',
             'password' => Hash::make('motorelm2024'),
+            'role'     => 'admin',
         ]);
 
         // Categories

@@ -8,3 +8,20 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// PWA service worker (offline app shell + image cache). Production build only:
+// in development it would serve stale source files, so any previously
+// installed worker is removed instead.
+if ('serviceWorker' in navigator) {
+  if (import.meta.env.PROD) {
+    const register = () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => { /* not supported here (e.g. plain http on LAN) */ });
+    };
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
+  } else {
+    navigator.serviceWorker.getRegistrations()
+      .then(regs => regs.forEach(r => r.unregister()))
+      .catch(() => {});
+  }
+}

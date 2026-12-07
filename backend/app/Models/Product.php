@@ -4,9 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    /** Stock at or below this (but above 0) counts as "stock faible". Mirrored in the frontend. */
+    public const LOW_STOCK_THRESHOLD = 3;
+
     protected $fillable = [
         'category_id', 'name', 'slug', 'description', 'price', 'original_price',
         'image', 'images', 'brand', 'model', 'year', 'is_electric',
@@ -28,6 +32,11 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function warranties(): HasMany
+    {
+        return $this->hasMany(Warranty::class);
     }
 
     public function getImageUrlAttribute(): ?string

@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Zap, ArrowRight, ChevronRight, Shield, Wrench, ShoppingBag, Star } from 'lucide-react';
 import { publicApi } from '../lib/api';
 import type { Product, Category, Service } from '../types';
-import storeImg from '../assets/store.jpg';
+import storeImg from '../assets/store-1536.webp';
+import storeImgSmall from '../assets/store-800.webp';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 
 /* ─── Static data ─────────────────────────────────── */
@@ -150,6 +151,10 @@ export default function Home() {
             >
               <img
                 src={storeImg}
+                srcSet={`${storeImgSmall} 800w, ${storeImg} 1536w`}
+                sizes="(max-width: 1023px) 100vw, 50vw"
+                fetchPriority="high"
+                decoding="async"
                 alt="Showroom MOTORELM"
                 style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
               />
@@ -324,7 +329,7 @@ export default function Home() {
                         src={product.image_url}
                         alt={product.name}
                         style={{
-                          width: '100%', height: '100%', objectFit: 'cover',
+                          width: '100%', height: '100%', objectFit: 'contain',
                           transition: 'transform 0.7s cubic-bezier(0.25,0.1,0.25,1)',
                         }}
                         onMouseEnter={e => (e.currentTarget.style.transform = 'scale(1.04)')}

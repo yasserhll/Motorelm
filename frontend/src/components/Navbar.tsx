@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, ShoppingCart } from 'lucide-react';
+import { useCart } from '../contexts/CartContext';
 import Logo from './Logo';
 
 const navLinks = [
@@ -14,6 +15,19 @@ const navLinks = [
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const { count } = useCart();
+
+  const cartButton = (
+    <Link to="/cart" aria-label={`Panier : ${count} article(s)`} onClick={() => setMenuOpen(false)}
+      style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '2.6rem', height: '2.6rem', color: 'var(--text)', border: '1px solid var(--border)', background: 'rgba(5,6,5,0.6)' }}>
+      <ShoppingCart size={18} />
+      {count > 0 && (
+        <span style={{ position: 'absolute', top: '-0.45rem', right: '-0.45rem', minWidth: '1.25rem', height: '1.25rem', padding: '0 0.3rem', borderRadius: '999px', background: 'var(--accent)', color: 'var(--deep)', fontSize: '0.68rem', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </Link>
+  );
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -73,13 +87,16 @@ export default function Navbar() {
             </div>
           </nav>
 
-          <div className="hidden lg:flex">
+          <div className="hidden lg:flex" style={{ alignItems: 'center', gap: '1rem' }}>
+            {cartButton}
             <Link to="/contact" className="btn-primary" style={{ fontSize: '0.65rem', padding: '0.65rem 1.5rem' }}>
               Contactez-nous
             </Link>
           </div>
 
-          {/* Mobile toggle */}
+          {/* Mobile: cart + menu toggle */}
+          <div className="lg:hidden flex" style={{ alignItems: 'center', gap: '0.5rem' }}>
+          {cartButton}
           <button
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
@@ -92,6 +109,7 @@ export default function Navbar() {
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
+          </div>
         </div>
       </div>
 

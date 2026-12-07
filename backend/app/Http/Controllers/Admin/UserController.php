@@ -15,7 +15,8 @@ class UserController extends Controller
     {
         $request->validate([
             'search' => 'nullable|string|max:100',
-            'page'   => 'nullable|integer|min:1|max:1000',
+            'page'     => 'nullable|integer|min:1|max:1000',
+            'per_page' => 'nullable|integer|min:1|max:1000',
         ]);
 
         $users = User::query()
@@ -26,7 +27,8 @@ class UserController extends Controller
                 });
             })
             ->orderBy('name')
-            ->paginate(15);
+            ->orderBy('id')
+            ->paginate($request->integer('per_page', 15));
 
         return response()->json($users);
     }
@@ -78,13 +80,23 @@ class UserController extends Controller
             return response()->json(['message' => 'Impossible de désactiver le dernier administrateur.'], 422);
         }
 
-        if (!empty($validated['password'])) {
+        $passwordChanged = !empty($validated['password']);
+        if ($passwordChanged) {
             $validated['password'] = Hash::make($validated['password']);
         } else {
             unset($validated['password']);
         }
 
         $user->update($validated);
+
+        // New password → log the account out everywhere (except the device
+        // making the change, when users edit their own account).
+        if ($passwordChanged) {
+            $current = $request->user()->currentAccessToken();
+            $user->tokens()
+                ->when($user->id === $request->user()->id && $current, fn($q) => $q->where('id', '!=', $current->id))
+                ->delete();
+        }
 
         return response()->json($user);
     }
@@ -107,6 +119,7 @@ class UserController extends Controller
 
     private function isLastAdmin(User $user): bool
     {
-        return User::where('role', 'admin')->where('id', '!=', $user->id)->doesntExist();
+        // Only *active* admins count: a deactivated admin can't log in to manage accounts
+        return User::where('role', 'admin')->where('is_active', true)->where('id', '!=', $user->id)->doesntExist();
     }
 }

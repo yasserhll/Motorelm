@@ -9,6 +9,7 @@ export interface Category {
   is_active: boolean;
   order: number;
   products_count?: number;
+  _pending?: boolean;
 }
 
 export interface Product {
@@ -33,6 +34,9 @@ export interface Product {
   stock: number;
   specifications: Record<string, string> | null;
   discount_percent?: number | null;
+  created_at?: string;
+  /** Local change not yet sent to the server (offline mode). */
+  _pending?: boolean;
 }
 
 export interface Service {
@@ -42,6 +46,7 @@ export interface Service {
   icon: string | null;
   is_active: boolean;
   order: number;
+  _pending?: boolean;
 }
 
 export interface ContactMessage {
@@ -53,6 +58,7 @@ export interface ContactMessage {
   message: string;
   is_read: boolean;
   created_at: string;
+  _pending?: boolean;
 }
 
 export interface Warranty {
@@ -74,6 +80,7 @@ export interface Warranty {
   voided_by: number | null;
   voided_by_user?: { id: number; name: string } | null;
   created_at: string;
+  _pending?: boolean;
 }
 
 export interface AdminUser {
@@ -83,6 +90,38 @@ export interface AdminUser {
   role: 'admin' | 'employee';
   is_active: boolean;
   created_at: string;
+  _pending?: boolean;
+}
+
+export type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
+
+export interface OrderItem {
+  id: number;
+  order_id: number;
+  product_id: number | null;
+  product_name: string;
+  unit_price: number | string;
+  quantity: number;
+  line_total: number | string;
+}
+
+export interface Order {
+  id: number;
+  reference: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email: string;
+  customer_address: string;
+  customer_city: string | null;
+  notes: string | null;
+  admin_notes: string | null;
+  status: OrderStatus;
+  total: number | string;
+  stock_applied: boolean;
+  items?: OrderItem[];
+  created_at: string;
+  updated_at?: string;
+  _pending?: boolean;
 }
 
 export interface PaginatedResponse<T> {
@@ -95,10 +134,22 @@ export interface PaginatedResponse<T> {
 
 export interface DashboardStats {
   products: number;
+  featured_products: number;
+  unavailable_products: number;
+  out_of_stock: number;
+  low_stock: number;
   categories: number;
   services: number;
+  warranties: number;
+  warranties_active: number;
+  warranties_expiring: number;
+  orders: number;
+  orders_pending: number;
+  orders_in_progress: number;
   messages: number;
   unread_messages: number;
-  featured_products: number;
+  /** null for employees (account management is admin-only) */
+  users: number | null;
   recent_messages: ContactMessage[];
+  recent_orders: Order[];
 }

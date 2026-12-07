@@ -1,49 +1,63 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { adminApi } from '../lib/api';
+import { isNetworkError, session, type SessionUser } from '../lib/http';
+import * as offline from '../lib/offline/engine';
 
-interface User {
-  id: number;
-  name: string;
-  email: string;
-  role: 'admin' | 'employee';
-}
+type User = SessionUser;
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => Promise<void>;
+  /** `force`: log out even if some offline changes were not sent yet. */
+  logout: (force?: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Restore the session instantly from the device — works offline and avoids
+  // a login screen / loading flash every time the app is opened.
+  const [user, setUser] = useState<User | null>(() => (session.getToken() ? session.getUser() : null));
+  const [isLoading, setIsLoading] = useState(() => !!session.getToken() && !session.getUser());
+
+  useEffect(() => { offline.setUser(user ? { id: user.id, role: user.role } : null); }, [user]);
 
   useEffect(() => {
-    const token = sessionStorage.getItem('admin_token');
-    if (token) {
-      adminApi.me()
-        .then((res) => setUser(res.data))
-        .catch(() => sessionStorage.removeItem('admin_token'))
-        .finally(() => setIsLoading(false));
-    } else {
-      setIsLoading(false);
-    }
+    if (!session.getToken()) { setIsLoading(false); return; }
+    // Confirm the session with the server in the background (also renews it).
+    adminApi.me()
+      .then(res => {
+        session.save(null, res.data);
+        setUser(res.data);
+      })
+      .catch(err => {
+        // Offline / weak connection: keep working with the saved session.
+        if (isNetworkError(err)) return;
+        if (err?.response?.status === 401 || err?.response?.status === 403) {
+          session.clear();
+          setUser(null);
+        }
+      })
+      .finally(() => setIsLoading(false));
   }, []);
 
   const login = async (email: string, password: string) => {
     const res = await adminApi.login(email, password);
-    sessionStorage.setItem('admin_token', res.data.token);
+    session.save(res.data.token, res.data.user);
     setUser(res.data.user);
   };
 
-  const logout = async () => {
+  const logout = async (force = false) => {
+    if (!force && offline.hasUnsyncedWork()) {
+      throw new Error('unsynced');
+    }
     try {
       await adminApi.logout();
-    } finally {
-      sessionStorage.removeItem('admin_token');
+    } catch { /* offline: the token simply expires server-side */ }
+    finally {
+      session.clear();
+      await offline.clearAll();
       setUser(null);
     }
   };

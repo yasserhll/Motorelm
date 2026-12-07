@@ -11,9 +11,16 @@ class ContactController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $messages = ContactMessage::when($request->unread, fn($q) => $q->where('is_read', false))
+        $request->validate([
+            'unread'   => 'nullable|boolean',
+            'page'     => 'nullable|integer|min:1|max:1000',
+            'per_page' => 'nullable|integer|min:1|max:1000',
+        ]);
+
+        $messages = ContactMessage::when($request->boolean('unread'), fn($q) => $q->where('is_read', false))
             ->orderByDesc('created_at')
-            ->paginate(15);
+            ->orderByDesc('id')
+            ->paginate($request->integer('per_page', 15));
 
         return response()->json($messages);
     }
