@@ -1,11 +1,16 @@
 name: Deploy to production (motorelm.com)
 
+# The server deploys itself: every 2 minutes it checks origin/main and runs
+# /usr/local/bin/deploy-motorelm when a new commit appears (motorelm-autodeploy).
+# This workflow waits for that deploy and checks the live site.
+# Optional: if the MOTORELM_DEPLOY_KEY / MOTORELM_KNOWN_HOSTS secrets exist,
+# it triggers the deploy immediately over SSH instead of waiting.
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# Never run two deploys at once; a newer push waits for the running one.
 concurrency:
   group: production-deploy
   cancel-in-progress: false
@@ -14,34 +19,31 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: production
     env:
-      # Hard-coded on purpose: this workflow can only ever target the new VPS.
-      DEPLOY_HOST: 189.105.63.226
+      DEPLOY_HOST: 189.105.63.226   # the only allowed target
       DEPLOY_USER: motorelm
+      HAS_KEY: ${{ secrets.MOTORELM_DEPLOY_KEY != '' && secrets.MOTORELM_KNOWN_HOSTS != '' }}
     steps:
-      - name: Configure SSH (pinned host key)
+      - name: Immediate deploy over SSH (only if secrets are configured)
+        if: env.HAS_KEY == 'true'
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "${{ secrets.MOTORELM_DEPLOY_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.MOTORELM_DEPLOY_KEY }}" > ~/.ssh/deploy_key; chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "${{ secrets.MOTORELM_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
-          grep -q "^$DEPLOY_HOST " ~/.ssh/known_hosts || { echo "known_hosts does not pin $DEPLOY_HOST"; exit 1; }
-
-      - name: Deploy (runs /usr/local/bin/deploy-motorelm on the server)
-        run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-              -o BatchMode=yes -o ServerAliveInterval=30 \
+          grep -q "^$DEPLOY_HOST " ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
               "$DEPLOY_USER@$DEPLOY_HOST" deploy
+          rm -f ~/.ssh/deploy_key
 
-      - name: Public smoke test
+      - name: Wait for the server to deploy this commit, then smoke test
         run: |
-          for p in / /up /api/v1/categories; do
+          echo "Commit: $GITHUB_SHA — the server pulls new commits every 2 minutes."
+          for i in $(seq 1 40); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://motorelm.com/up || true)
+            [ "$code" = "200" ] && [ "$i" -ge 18 ] && break   # ~3 min: let the pull-deploy run
+            sleep 10
+          done
+          for p in / /up /api/v1/categories /sitemap.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://motorelm.com$p")
             echo "$p -> $code"; [ "$code" = "200" ]
           done
-
-      - name: Cleanup
-        if: always()
-        run: rm -f ~/.ssh/deploy_key

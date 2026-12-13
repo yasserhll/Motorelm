@@ -108,15 +108,14 @@ Avant la modification, l'enregistrement A @ pointait vers `2.57.91.91` (parking 
 
 ## 9. Mise à jour (déploiement)
 
-### Automatique (GitHub Actions)
-Chaque push sur `main` lance `.github/workflows/deploy.yml`, qui se connecte en SSH à `motorelm@189.105.63.226`. La clé de déploiement est restreinte par `command="sudo /usr/local/bin/deploy-motorelm"` : elle ne peut **rien faire d'autre** que lancer le déploiement. L'IP de l'hôte est figée dans le workflow et son empreinte est vérifiée (`StrictHostKeyChecking=yes`).
-
-Secrets GitHub à créer (Settings → Secrets and variables → Actions) :
-
-| Secret | Contenu (à copier depuis le serveur) |
-|---|---|
-| `MOTORELM_DEPLOY_KEY` | `sudo cat /etc/motorelm/github-actions-deploy-key` (clé privée complète) |
-| `MOTORELM_KNOWN_HOSTS` | `sudo cat /etc/motorelm/github-known-hosts` |
+### Automatique (à chaque push sur `main`)
+Le serveur se déploie lui-même : `motorelm-autodeploy.timer` vérifie `origin/main` toutes les 2 minutes et lance `deploy-motorelm` dès qu'un nouveau commit apparaît. Aucun secret GitHub n'est nécessaire (le repository est public). Un commit dont le déploiement a échoué (avec rollback) n'est pas retenté tant qu'aucun nouveau commit n'arrive.
+```bash
+systemctl list-timers motorelm-autodeploy.timer        # prochain passage
+journalctl -t motorelm-autodeploy -n 20                # historique des déploiements auto
+cat /var/lib/motorelm/upstream-deployed                # dernier commit GitHub déployé
+```
+Le workflow `.github/workflows/deploy.yml` attend ce déploiement puis teste le site en ligne (onglet Actions). Optionnel : si les secrets `MOTORELM_DEPLOY_KEY` (`sudo cat /etc/motorelm/github-actions-deploy-key`) et `MOTORELM_KNOWN_HOSTS` (`sudo cat /etc/motorelm/github-known-hosts`) sont créés, il déclenche le déploiement immédiatement en SSH. La clé est restreinte à la commande `deploy-motorelm`.
 
 ### Manuel
 ```bash
