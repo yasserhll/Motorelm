@@ -28,6 +28,17 @@ return Application::configure(basePath: dirname(__DIR__))
         // Mask all unhandled exceptions in production — never leak stack traces (OWASP A05)
         $exceptions->render(function (\Throwable $e, \Illuminate\Http\Request $request) {
             if ($request->expectsJson() && config('app.env') === 'production') {
+                // Exceptions that carry a client-facing status but no getStatusCode():
+                // let Laravel render them (401, 403, 404, 422 with field errors).
+                if ($e instanceof \Illuminate\Validation\ValidationException
+                    || $e instanceof \Illuminate\Auth\AuthenticationException
+                    || $e instanceof \Illuminate\Auth\Access\AuthorizationException) {
+                    return null;
+                }
+                if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException
+                    || $e->getPrevious() instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                    return response()->json(['message' => 'Ressource introuvable.'], 404);
+                }
                 $status = method_exists($e, 'getStatusCode') ? $e->getStatusCode() : 500;
                 return response()->json(
                     ['message' => $status >= 500 ? 'Une erreur interne est survenue.' : $e->getMessage()],
