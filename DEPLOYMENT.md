@@ -207,3 +207,11 @@ Ces commits existent sur le serveur (`git log origin/main..HEAD`) et en patchs d
 | Crash PHP-FPM (`kill -9`) → redémarrage auto en 7 s | OK |
 | `composer audit` / `npm audit` | 0 vulnérabilité |
 | Ports publics : 22, 80, 443 uniquement | OK |
+
+## 16. SEO (2026-12-13)
+
+- `frontend/index.html` : titre et description en français (« Ben Guerir »), canonical, Open Graph/Twitter (`/og-image.jpg` 1200×630), données structurées `MotorcycleDealer` (adresse, téléphone, GPS, horaires, Facebook/Instagram) et `WebSite`.
+- `RouteTitle.tsx` + `lib/seo.ts` : titre, description et canonical par page. `noindex` sur `/admin` et `/cart`.
+- `ProductDetail.tsx` : description, canonical et données `Product`/`Offer` (prix en MAD, stock) pour chaque produit.
+- `https://motorelm.com/robots.txt` (dans `frontend/public`) et `https://motorelm.com/sitemap.xml`, généré par `Api\SitemapController` : pages publiques et produits visibles, mis à jour automatiquement. Nginx route `/sitemap.xml` vers `/api/v1/sitemap.xml`.
+- Après une modification de `index.html`, incrémenter `VERSION` dans `public/sw.js` pour que la PWA récupère la nouvelle page.
