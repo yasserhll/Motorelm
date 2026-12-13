@@ -25,6 +25,22 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Every reported server error also goes to storage/logs/errors-*.log (with request context)
+        $exceptions->report(function (\Throwable $e) {
+            try {
+                $req = app()->runningInConsole() ? null : request();
+                \Illuminate\Support\Facades\Log::channel('errors')->error('[serveur] '.class_basename($e).': '.$e->getMessage(), [
+                    'url' => $req ? $req->method().' '.$req->getRequestUri() : 'console',
+                    'user_id' => $req?->user()?->id,
+                    'ip' => $req?->ip(),
+                    'file' => str_replace(base_path().'/', '', $e->getFile()).':'.$e->getLine(),
+                    'trace' => collect($e->getTrace())->take(6)->map(fn ($f) => str_replace(base_path().'/', '', ($f['file'] ?? '?')).':'.($f['line'] ?? '?'))->all(),
+                ]);
+            } catch (\Throwable) {
+                // never let logging break the response
+            }
+        });
+
         // Mask all unhandled exceptions in production — never leak stack traces (OWASP A05)
         $exceptions->render(function (\Throwable $e, \Illuminate\Http\Request $request) {
             if ($request->expectsJson() && config('app.env') === 'production') {

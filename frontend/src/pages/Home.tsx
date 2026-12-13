@@ -240,6 +240,11 @@ export default function Home() {
                   }}
                   className="group"
                 >
+                  {cat.image_url && (
+                    <img src={cat.image_url} alt={cat.name} loading="lazy" className="cat-img"
+                      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.6s cubic-bezier(0.25,0.1,0.25,1)' }} />
+                  )}
+
                   {/* Bottom gradient */}
                   <div style={{
                     position: 'absolute', inset: 0,
@@ -255,14 +260,14 @@ export default function Home() {
                     transition: 'transform 0.4s cubic-bezier(0.25,0.1,0.25,1)',
                   }} className="cat-top-line" />
 
-                  {/* Category icon placeholder */}
-                  <div style={{
+                  {/* Category icon placeholder (when there is no image) */}
+                  {!cat.image_url && <div style={{
                     position: 'absolute', top: '50%', left: '50%',
                     transform: 'translate(-50%, -50%)',
                     opacity: 0.06,
                   }}>
                     <Zap size={80} color="var(--accent)" />
-                  </div>
+                  </div>}
 
                   {/* Text */}
                   <div style={{ position: 'absolute', bottom: '1.5rem', left: '1.25rem', right: '1.25rem' }}>
@@ -284,6 +289,7 @@ export default function Home() {
 
                   <style>{`
                     .group:hover .cat-top-line { transform: scaleX(1) !important; }
+                    .group:hover .cat-img { transform: scale(1.05); }
                   `}</style>
                 </Link>
               ))}

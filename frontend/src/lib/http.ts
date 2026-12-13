@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from 'axios';
+import { reportError } from './errorReporter';
 
 /**
  * Admin session storage.
@@ -61,6 +62,13 @@ http.interceptors.response.use(
   res => res,
   (err: AxiosError) => {
     const url = err.config?.url ?? '';
+    // Log real server-side problems (not validation, auth or offline) to errors.log
+    const st = err.response?.status;
+    if (st && (st >= 500 || st === 413 || st === 400 || st === 405 || st === 419)) {
+      reportError('requête', `${(err.config?.method ?? 'get').toUpperCase()} ${url} → HTTP ${st}`, {
+        detail: typeof err.response?.data === 'object' ? JSON.stringify(err.response?.data).slice(0, 500) : String(err.response?.data ?? '').slice(0, 300),
+      });
+    }
     if (err.response?.status === 401 && !url.includes('/admin/login')) {
       // Session really expired/revoked (not a network problem). Pending
       // offline work is kept on the device and resumes after the next login.

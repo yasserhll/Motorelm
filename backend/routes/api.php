@@ -21,6 +21,10 @@ use Illuminate\Support\Facades\Route;
 
 // ─── Public API ────────────────────────────────────────────────────────────────
 // Rate-limited: 60 requests/minute per IP (protects against scraping/DDoS)
+// Browser errors -> storage/logs/errors-*.log (separate, strict limit)
+Route::post('/v1/client-errors', [\App\Http\Controllers\Api\ClientErrorController::class, 'store'])
+    ->middleware('throttle:20,1,clienterrors');
+
 Route::prefix('v1')->middleware(['throttle:60,1,public'])->group(function () {
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::get('/categories/{slug}', [CategoryController::class, 'show'])

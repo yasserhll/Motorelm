@@ -57,7 +57,9 @@ class CategoryController extends Controller
             'is_active'   => 'boolean',
             'order'       => 'integer|min:0|max:999',
             'image'       => 'nullable|file|mimes:' . self::ALLOWED_MIMES . '|max:' . self::MAX_IMAGE_KB,
+            'remove_image' => 'sometimes|boolean',
         ]);
+        unset($validated['remove_image']);
 
         if (isset($validated['name']) && $validated['name'] !== $category->name) {
             $validated['slug'] = $this->uniqueSlug($validated['name'], $category->id);
@@ -68,6 +70,10 @@ class CategoryController extends Controller
                 Storage::disk('public')->delete($category->image);
             }
             $validated['image'] = $this->storeSecureImage($request, 'categories');
+        } elseif ($request->boolean('remove_image') && $category->image) {
+            // "Retirer l'image" in the admin
+            Storage::disk('public')->delete($category->image);
+            $validated['image'] = null;
         }
 
         $category->update($validated);

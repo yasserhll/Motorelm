@@ -65,6 +65,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // All application errors (server + browser) in one place: storage/logs/errors-YYYY-MM-DD.log
+        'errors' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/errors.log'),
+            'level' => 'debug',
+            'days' => env('LOG_ERRORS_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

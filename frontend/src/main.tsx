@@ -3,12 +3,17 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { initInstallPrompt } from './lib/install'
+import { initErrorReporter } from './lib/errorReporter'
+import ErrorBoundary from './components/ErrorBoundary'
 
+initErrorReporter()
 initInstallPrompt()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 )
 

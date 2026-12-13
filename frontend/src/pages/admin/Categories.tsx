@@ -4,6 +4,7 @@ import { adminApi } from '../../lib/api';
 import { useDataRefresh } from '../../hooks/useDataRefresh';
 import PendingBadge from '../../components/admin/PendingBadge';
 import { compressImages, MAX_UPLOAD_BYTES } from '../../lib/imageCompress';
+import { reportError } from '../../lib/errorReporter';
 import type { Category } from '../../types';
 
 const TYPE_LABELS: Record<string, string> = {
@@ -46,6 +47,15 @@ export default function AdminCategories() {
   const [editing, setEditing] = useState<Category | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  // Preview of the newly chosen file (object URL released when it changes)
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!imageFile) { setPreview(null); return; }
+    const u = URL.createObjectURL(imageFile);
+    setPreview(u);
+    return () => URL.revokeObjectURL(u);
+  }, [imageFile]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,7 +65,14 @@ export default function AdminCategories() {
     if (!files.length) return [];
     setOptimizing(n => n + 1);
     try {
-      const out = await compressImages(files);
+      let out: File[];
+      try {
+        out = await compressImages(files);
+      } catch (e) {
+        reportError('image', `Préparation de l'image impossible : ${(e as Error)?.message ?? e}`, { detail: files.map(f => `${f.name} ${f.type} ${f.size}o`).join(', ') });
+        setError("Cette image n'a pas pu être lue. Essayez une photo JPG ou PNG.");
+        return [];
+      }
       const tooBig = out.filter(f => f.size > MAX_UPLOAD_BYTES);
       if (tooBig.length) {
         setError(`Image trop lourde même après optimisation (max 2 Mo) : ${tooBig.map(f => f.name).join(', ')}`);
@@ -74,11 +91,12 @@ export default function AdminCategories() {
   useEffect(() => { fetch(); }, [fetch]);
   useDataRefresh(fetch);
 
-  const openCreate = () => { setEditing(null); setForm(emptyForm); setImageFile(null); setError(''); setShowModal(true); };
+  const openCreate = () => { setEditing(null); setForm(emptyForm); setImageFile(null); setRemoveImage(false); setError(''); setShowModal(true); };
   const openEdit = (c: Category) => {
     setEditing(c);
     setForm({ name: c.name, description: c.description ?? '', type: c.type, is_active: c.is_active, order: String(c.order) });
     setImageFile(null);
+    setRemoveImage(false);
     setError('');
     setShowModal(true);
   };
@@ -90,6 +108,7 @@ export default function AdminCategories() {
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : String(v)));
     if (imageFile) fd.append('image', imageFile);
+    else if (removeImage && editing) fd.append('remove_image', '1');
     try {
       if (editing) await adminApi.updateCategory(editing.id, fd);
       else await adminApi.createCategory(fd);
@@ -125,6 +144,10 @@ export default function AdminCategories() {
           ))
         ) : categories.map(cat => (
           <div key={cat.id} className="card" style={{ padding: '1.25rem' }}>
+            {cat.image_url && (
+              <img src={cat.image_url} alt="" loading="lazy"
+                style={{ width: '100%', height: '7.5rem', objectFit: 'cover', display: 'block', marginBottom: '0.9rem', background: 'var(--deep)', border: '1px solid var(--border)' }} />
+            )}
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem' }}>
               <div style={{ minWidth: 0 }}>
                 <h3 style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>{cat.name} <PendingBadge show={cat._pending} /></h3>
@@ -184,16 +207,33 @@ export default function AdminCategories() {
               </div>
               <div>
                 <label style={labelStyle}>Image</label>
+                {(preview || (editing?.image_url && !removeImage)) && (
+                  <div style={{ position: 'relative', marginBottom: '0.5rem' }}>
+                    <img src={preview ?? editing?.image_url ?? ''} alt="Aperçu"
+                      style={{ width: '100%', height: '9rem', objectFit: 'cover', display: 'block', background: 'var(--deep)', border: '1px solid var(--border)' }} />
+                    <button type="button"
+                      onClick={() => { if (imageFile) setImageFile(null); else setRemoveImage(true); }}
+                      style={{ position: 'absolute', top: '0.4rem', right: '0.4rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.3rem 0.55rem', fontSize: '0.7rem', background: 'rgba(5,6,5,0.85)', color: '#f87171', border: '1px solid rgba(248,113,113,0.4)', cursor: 'pointer' }}>
+                      <X size={12} /> {imageFile ? 'Annuler' : "Retirer l'image"}
+                    </button>
+                  </div>
+                )}
+                {removeImage && !imageFile && (
+                  <p style={{ fontSize: '0.72rem', color: 'var(--muted)', marginBottom: '0.5rem' }}>
+                    L'image sera retirée à l'enregistrement.{' '}
+                    <button type="button" onClick={() => setRemoveImage(false)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--accent)', cursor: 'pointer', textDecoration: 'underline', fontSize: '0.72rem' }}>Garder</button>
+                  </p>
+                )}
                 <label style={{
                   display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 0.8rem', cursor: 'pointer',
                   fontSize: '0.78rem', background: 'var(--deep)', border: '1px dashed var(--border)', color: 'var(--dim)',
                 }}>
                   <Upload size={13} />
-                  {imageFile ? imageFile.name : 'Choisir une image...'}
+                  {optimizing ? 'Optimisation de l\'image…' : imageFile ? imageFile.name : editing?.image_url && !removeImage ? 'Remplacer l\'image...' : 'Choisir une image...'}
                   <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} onChange={async e => {
                     const input = e.currentTarget;
                     const [file] = await prepareImages(Array.from(input.files ?? []).slice(0, 1));
-                    if (file) setImageFile(file);
+                    if (file) { setImageFile(file); setRemoveImage(false); }
                     input.value = '';
                   }} />
                 </label>
