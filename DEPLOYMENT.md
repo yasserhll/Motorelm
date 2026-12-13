@@ -110,7 +110,7 @@ Avant la modification, l'enregistrement A @ pointait vers `2.57.91.91` (parking 
 ## 9. Mise à jour (déploiement)
 
 ### Automatique (à chaque push sur `main`)
-Le serveur se déploie lui-même : `motorelm-autodeploy.timer` vérifie `origin/main` toutes les 2 minutes et lance `deploy-motorelm` dès qu'un nouveau commit apparaît. Aucun secret GitHub n'est nécessaire (le repository est public). Un commit dont le déploiement a échoué (avec rollback) n'est pas retenté tant qu'aucun nouveau commit n'arrive.
+Le serveur se déploie lui-même : `motorelm-autodeploy.timer` vérifie `origin/main` toutes les 30 secondes et lance `deploy-motorelm` dès qu'un nouveau commit apparaît. Aucun secret GitHub n'est nécessaire (le repository est public). Un commit dont le déploiement a échoué (avec rollback) n'est pas retenté tant qu'aucun nouveau commit n'arrive.
 ```bash
 systemctl list-timers motorelm-autodeploy.timer        # prochain passage
 journalctl -t motorelm-autodeploy -n 20                # historique des déploiements auto
@@ -124,11 +124,11 @@ sudo deploy-motorelm                # déploie origin/main
 sudo FORCE_BUILD=1 deploy-motorelm  # force la recompilation du frontend
 sudo deploy-motorelm --check        # contrôles de santé uniquement
 ```
-Étapes du script : vérification IP et hostname → verrou (`flock`) → sauvegarde `predeploy` → `git fetch` + `git rebase origin/main` (`.env` et uploads ne sont pas versionnés, donc préservés) → `composer install --no-dev` → caches Laravel → migrations (avec mode maintenance seulement s'il y en a en attente) → build du frontend dans `dist.new` puis bascule atomique → `reload` de php-fpm (sans coupure) → contrôles de santé → **rollback automatique** en cas d'échec. Journal : `/var/log/motorelm/deploy-*.log` (30 derniers conservés).
+Étapes du script : vérification de l'IP et de l'identifiant machine → verrou (`flock`) → dossier git propre obligatoire → **sauvegarde `predeploy` vérifiée** → comptage des données → `git fetch` + `git rebase origin/main` (`.env` et uploads ne sont pas versionnés, donc préservés) → `composer install --no-dev` → caches Laravel → migrations (avec mode maintenance seulement s'il y en a en attente) → build du frontend dans `dist.new` puis bascule atomique → `reload` de php-fpm (sans coupure) → contrôles de santé → **rollback automatique** du code en cas d'échec → recomptage des données (alerte si un chiffre baisse). Voir la section 20. Journal : `/var/log/motorelm/deploy-*.log` (30 derniers conservés).
 
 ## 10. Rollback
 ```bash
-sudo deploy-motorelm --rollback   # revient au commit précédent + build précédent (dist.prev)
+sudo deploy-motorelm --rollback   # sauvegarde vérifiée, puis retour au commit précédent + build précédent (dist.prev)
 ```
 La base n'est **pas** restaurée automatiquement. Si une migration a cassé le schéma, restaurez le dump `predeploy` (section 12).
 
@@ -179,13 +179,13 @@ sudo ufw status verbose                                # pare-feu
 cd /var/www/motorelm/backend && sudo -u motorelm php artisan down / up   # maintenance API
 ```
 
-## 14. Correctifs appliqués sur le serveur (à pousser sur GitHub)
+## 14. Correctifs appliqués sur le serveur (poussés sur GitHub)
 
 1. `backend/bootstrap/app.php` : le masquage des exceptions en production transformait les 401, 422 et 404 en **500**. Conséquences : messages de validation absents et sessions expirées non détectées par le frontend. Ces codes sont maintenant conservés. Seules les vraies 5xx sont masquées, et le nom du modèle n'apparaît plus dans les 404.
 2. `.github/workflows/deploy.yml` : workflow de déploiement.
 3. `DEPLOYMENT.md` : ce document.
 
-Ces commits existent sur le serveur (`git log origin/main..HEAD`) et en patchs dans `/root/motorelm-patches/`. Le script de déploiement les conserve par rebase. Une fois poussés sur GitHub, ils sont dédupliqués automatiquement.
+Ces correctifs sont sur GitHub. Règle : rien n'est poussé sur GitHub sans l'ordre explicite du propriétaire ; un commit local en attente est conservé par le rebase du script de déploiement.
 
 ## 15. Résultats des tests (2026-12-13)
 
