@@ -125,7 +125,21 @@ cd /var/www/motorelm/backend && sudo -u motorelm php artisan optimize && sudo sy
 
 ---
 
-## 7. Commandes utiles
+## 7. Journal des erreurs
+
+Toutes les erreurs de l'application sont enregistrées au même endroit, pour pouvoir les corriger :
+- **`backend/storage/logs/errors-AAAA-MM-JJ.log`** (gardé 30 jours) :
+  - `[serveur]` : chaque erreur du backend, avec l'adresse appelée, l'utilisateur et le fichier en cause ;
+  - `[navigateur]` : erreurs survenues chez les visiteurs et dans l'admin (plantage JavaScript, page qui ne s'affiche pas, requête refusée par le serveur avec un code 5xx ou 413, image envoyée introuvable). Le site les envoie à `POST /api/v1/client-errors`, en limitant le débit et sans doublons.
+- En cas de plantage d'une page, le visiteur voit « Une erreur est survenue » avec un bouton pour recharger, au lieu d'une page blanche.
+
+```bash
+sudo motorelm-errors        # résumé : erreurs de l'app (aujourd'hui), Nginx, PHP-FPM, déploiements, services
+sudo motorelm-errors 7      # les 7 derniers jours
+sudo motorelm-errors -f     # suivre en direct
+```
+
+## 8. Commandes utiles
 
 ```bash
 sudo deploy-motorelm --check                          # santé du site
@@ -138,7 +152,7 @@ journalctl -u motorelm-version-events -n 20           # annonces de nouvelles ve
 mysql -e "select user_id,user_agent,last_success_at from motorelm.push_subscriptions"   # appareils abonnés
 ```
 
-## 8. Développement local
+## 9. Développement local
 
 ```bash
 # Backend
