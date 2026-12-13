@@ -215,3 +215,9 @@ Ces commits existent sur le serveur (`git log origin/main..HEAD`) et en patchs d
 - `ProductDetail.tsx` : description, canonical et données `Product`/`Offer` (prix en MAD, stock) pour chaque produit.
 - `https://motorelm.com/robots.txt` (dans `frontend/public`) et `https://motorelm.com/sitemap.xml`, généré par `Api\SitemapController` : pages publiques et produits visibles, mis à jour automatiquement. Nginx route `/sitemap.xml` vers `/api/v1/sitemap.xml`.
 - Après une modification de `index.html`, incrémenter `VERSION` dans `public/sw.js` pour que la PWA récupère la nouvelle page.
+
+## 17. Notifications en direct (admin) et tests automatiques
+
+- Le panneau admin interroge `GET /api/admin/notifications` toutes les 5 s (20 s si l'onglet est en arrière-plan). À chaque nouvelle commande ou nouveau message : alerte à l'écran, son, notification du navigateur (si elle est autorisée), compteurs dans le menu, et rafraîchissement automatique des listes ouvertes. Le son et les notifications se règlent en bas du menu admin.
+- Correctif Nginx (2026-12-13) : `try_files $uri /__laravel?$query_string;`. Avant ce correctif, les paramètres d'URL (`?page=`, `?search=`, filtres) n'arrivaient pas à Laravel.
+- `sudo motorelm-e2e` : test complet du site en production (~40 vérifications). Il crée un compte temporaire et supprime tout ce qu'il crée.
