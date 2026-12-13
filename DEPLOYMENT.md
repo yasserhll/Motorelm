@@ -8,7 +8,7 @@
 |---|---|
 | Hébergeur | Hostinger VPS KVM 2 (2 vCPU, 8 Go RAM, 100 Go disque, swap 2 Go) |
 | ID Hostinger | `2270962` |
-| Hostname | `srv2270962` (`srv2270962.hstgr.cloud`) |
+| Hostname | `Motorelm.server` (renommé le 2026-12-13, ex-`srv2270962`) — machine-id `9e3acd9a…` |
 | IPv4 | `189.105.63.226` |
 | OS | Ubuntu 24.04.5 LTS |
 | URL | https://motorelm.com (www → redirection 301) |
