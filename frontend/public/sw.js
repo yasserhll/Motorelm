@@ -9,7 +9,7 @@
  *
  * Bump VERSION to force clients to drop old caches.
  */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const SHELL = `motorelm-shell-${VERSION}`;
 const ASSETS = `motorelm-assets-${VERSION}`;
 const MEDIA = `motorelm-media-${VERSION}`;
@@ -154,4 +154,32 @@ self.addEventListener('notificationclick', event => {
     }
     return self.clients.openWindow(url);
   })());
+});
+
+// Web Push from the server (new order / message), delivered even when the app
+// is closed. If an admin tab is focused, it shows the in-app alert instead.
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    tabs.forEach(c => c.postMessage({ type: 'admin-push', tag: d.tag }));
+    const focusedAdmin = tabs.some(c => c.focused && c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith('/admin'));
+    if (focusedAdmin) return;
+    await self.registration.showNotification(d.title || 'MOTORELM', {
+      body: d.body || '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/favicon-32.png',
+      tag: d.tag || 'motorelm',
+      renotify: true,
+      vibrate: [200, 100, 200],
+      data: { url: d.url || '/admin/dashboard' },
+    });
+  })());
+});
+
+// Browser rotated the push subscription: re-register it with the server.
+self.addEventListener('pushsubscriptionchange', event => {
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(tabs => tabs.forEach(c => c.postMessage({ type: 'push-resubscribe' }))));
 });

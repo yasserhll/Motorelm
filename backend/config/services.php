@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Web Push (VAPID) for admin notifications on phones / computers
+    'webpush' => [
+        'subject' => env('VAPID_SUBJECT', 'https://motorelm.com'),
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+    ],
+
 ];

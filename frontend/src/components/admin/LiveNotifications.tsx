@@ -1,9 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, BellOff, MessageSquare, ShoppingBag, Volume2, VolumeX, X } from 'lucide-react';
-import {
-  dismissToast, requestNotificationPermission, setSoundEnabled, useLiveNotifications, type LiveToast,
-} from '../../lib/liveNotifications';
+import { Bell, BellOff, BellRing, MessageSquare, ShoppingBag, Smartphone, Volume2, VolumeX, X } from 'lucide-react';
+import { dismissToast, setSoundEnabled, useLiveNotifications, type LiveToast } from '../../lib/liveNotifications';
+import { disablePush, enablePush, getPushStatus, testPush, type PushStatus } from '../../lib/push';
 
 const TOAST_MS = 12_000;
 
@@ -60,32 +59,83 @@ export function LiveToasts() {
   );
 }
 
-/** Sound + system-notification toggles, shown in the admin sidebar. */
+/** Sound + push-notification controls, shown in the admin sidebar. */
 export function LiveSettings() {
-  const { sound, permission } = useLiveNotifications();
+  const { sound } = useLiveNotifications();
+  const [push, setPush] = useState<PushStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => { void getPushStatus().then(setPush); }, []);
+
   const btn = {
     display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.55rem 0.85rem', width: '100%',
     fontSize: '0.78rem', color: 'var(--dim)', background: 'transparent', border: 'none',
     cursor: 'pointer', textAlign: 'left' as const,
   };
+  const note = { fontSize: '0.7rem', color: 'var(--muted)', padding: '0 0.85rem 0.4rem 2.6rem', lineHeight: 1.4 };
+
+  const enable = async () => {
+    setBusy(true); setInfo(null);
+    try {
+      const st = await enablePush();
+      setPush(st);
+      if (st === 'on') setInfo('Activées : vous serez alerté même application fermée.');
+      else if (st === 'denied') setInfo('Refusé : autorisez les notifications dans les réglages du navigateur.');
+    } catch {
+      setInfo('Activation impossible pour le moment. Réessayez.');
+    } finally { setBusy(false); }
+  };
+  const test = async () => {
+    setBusy(true); setInfo(null);
+    try { setInfo(await testPush()); } catch { setInfo('Envoi impossible (connexion ?).'); } finally { setBusy(false); }
+  };
+  const disable = async () => {
+    setBusy(true); setInfo(null);
+    try { await disablePush(); setPush(await getPushStatus()); } finally { setBusy(false); }
+  };
+
   return (
     <>
       <button style={btn} onClick={() => setSoundEnabled(!sound)}>
         {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
         {sound ? 'Son des alertes : activé' : 'Son des alertes : coupé'}
       </button>
-      {permission === 'default' && (
-        <button style={{ ...btn, color: 'var(--accent)' }} onClick={() => void requestNotificationPermission()}>
+
+      {push === 'off' && (
+        <button style={{ ...btn, color: 'var(--accent)', fontWeight: 600 }} disabled={busy} onClick={() => void enable()}>
           <Bell size={16} />
-          Activer les notifications
+          {busy ? 'Activation…' : 'Activer les notifications'}
         </button>
       )}
-      {permission === 'denied' && (
-        <p style={{ ...btn, cursor: 'default' }} title="Autorisez les notifications dans les réglages du navigateur pour ce site">
-          <BellOff size={16} />
-          Notifications bloquées
-        </p>
+      {push === 'on' && (
+        <>
+          <div style={{ ...btn, cursor: 'default', color: 'var(--accent)' }}>
+            <BellRing size={16} />
+            Notifications activées
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', padding: '0 0.85rem 0.3rem 2.6rem' }}>
+            <button onClick={() => void test()} disabled={busy} style={{ ...btn, width: 'auto', padding: '0.2rem 0', textDecoration: 'underline' }}>Tester</button>
+            <button onClick={() => void disable()} disabled={busy} style={{ ...btn, width: 'auto', padding: '0.2rem 0', textDecoration: 'underline' }}>Désactiver</button>
+          </div>
+        </>
       )}
+      {push === 'ios-install' && (
+        <>
+          <div style={{ ...btn, cursor: 'default' }}><Smartphone size={16} />Notifications sur iPhone</div>
+          <p style={note}>Dans Safari : bouton Partager → « Sur l'écran d'accueil », puis ouvrez MOTORELM depuis l'icône et activez les notifications.</p>
+        </>
+      )}
+      {push === 'denied' && (
+        <>
+          <div style={{ ...btn, cursor: 'default' }}><BellOff size={16} />Notifications bloquées</div>
+          <p style={note}>Autorisez les notifications pour motorelm.com dans les réglages du navigateur, puis rechargez.</p>
+        </>
+      )}
+      {push === 'unsupported' && (
+        <p style={{ ...note, paddingLeft: '0.85rem' }}>Ce navigateur ne gère pas les notifications push.</p>
+      )}
+      {info && <p style={note}>{info}</p>}
     </>
   );
 }

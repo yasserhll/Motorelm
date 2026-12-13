@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import http, { isNetworkError } from './http';
 import { refreshSnapshot } from './offline/engine';
+import { syncPush } from './push';
 
 /**
  * Live admin notifications: polls GET /api/admin/notifications every few
@@ -93,6 +94,10 @@ export async function requestNotificationPermission() {
 
 async function systemNotify(t: LiveToast) {
   if (notificationPermission() !== 'granted' || document.visibilityState === 'visible') return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (await reg?.pushManager?.getSubscription()) return; // Web Push already notified this device
+  } catch { /* ignore */ }
   const options: NotificationOptions = { body: t.body, icon: '/icons/icon-192.png', badge: '/icons/favicon-32.png', tag: t.key, data: { url: t.url } };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
@@ -164,6 +169,17 @@ function schedule() {
   }, document.visibilityState === 'visible' ? VISIBLE_MS : HIDDEN_MS);
 }
 
+function onSwMessage(e: MessageEvent) {
+  const type = (e.data as { type?: string } | null)?.type;
+  if (type === 'admin-push') {
+    // Server push just arrived: fetch now so the alert shows instantly
+    if (timer) clearTimeout(timer);
+    void poll().then(schedule);
+  } else if (type === 'push-resubscribe') {
+    void syncPush();
+  }
+}
+
 function onVisible() {
   if (!running || document.visibilityState !== 'visible') return;
   if (timer) clearTimeout(timer);
@@ -175,6 +191,8 @@ export function startLiveNotifications() {
   running = true;
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onVisible);
+  navigator.serviceWorker?.addEventListener('message', onSwMessage);
+  void syncPush();
   void poll().then(schedule);
 }
 
@@ -184,6 +202,7 @@ export function stopLiveNotifications() {
   timer = null;
   document.removeEventListener('visibilitychange', onVisible);
   window.removeEventListener('online', onVisible);
+  navigator.serviceWorker?.removeEventListener('message', onSwMessage);
   lastOrder = lastMessage = null;
   toasts = [];
   counts = { ordersPending: 0, unreadMessages: 0 };

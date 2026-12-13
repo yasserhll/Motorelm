@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\ContactController as AdminContactController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\PushController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
 use App\Http\Controllers\Admin\ServiceController as AdminServiceController;
@@ -69,6 +70,11 @@ Route::prefix('admin')->group(function () {
         Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
         // Live notifications (polled by the admin panel every few seconds)
         Route::get('/notifications', [NotificationController::class, 'index']);
+        // Web Push (instant notifications on phones / computers)
+        Route::get('/push/key', [PushController::class, 'key']);
+        Route::post('/push/subscribe', [PushController::class, 'subscribe']);
+        Route::post('/push/unsubscribe', [PushController::class, 'unsubscribe']);
+        Route::post('/push/test', [PushController::class, 'test'])->middleware('throttle:6,1,pushtest');
 
         Route::apiResource('/products', AdminProductController::class);
         Route::apiResource('/categories', AdminCategoryController::class);

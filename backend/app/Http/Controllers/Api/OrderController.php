@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\AdminPush;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
@@ -91,6 +92,9 @@ class OrderController extends Controller
 
             return $order;
         });
+
+        // Instant notification to staff devices, sent after the response
+        dispatch(fn () => AdminPush::newOrder($order))->afterResponse();
 
         // Only what the confirmation screen needs (no internal fields)
         return response()->json([

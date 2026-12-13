@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { adminApi } from '../lib/api';
 import { isNetworkError, session, type SessionUser } from '../lib/http';
 import * as offline from '../lib/offline/engine';
+import { disablePush } from '../lib/push';
 
 type User = SessionUser;
 
@@ -52,6 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!force && offline.hasUnsyncedWork()) {
       throw new Error('unsynced');
     }
+    // Stop push notifications on this device (needs the token, so before logout)
+    await disablePush();
     try {
       await adminApi.logout();
     } catch { /* offline: the token simply expires server-side */ }

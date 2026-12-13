@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContactMessage;
+use App\Services\AdminPush;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,7 +28,10 @@ class ContactController extends Controller
         $validated['subject'] = strip_tags($validated['subject']);
         $validated['message'] = strip_tags($validated['message']);
 
-        ContactMessage::create($validated);
+        $message = ContactMessage::create($validated);
+
+        // Instant notification to staff devices, sent after the response
+        dispatch(fn () => AdminPush::newMessage($message))->afterResponse();
 
         // Never return the stored record — prevents data exfiltration confirmation
         return response()->json(['message' => 'Votre message a bien été envoyé. Nous vous répondrons rapidement.'], 201);
