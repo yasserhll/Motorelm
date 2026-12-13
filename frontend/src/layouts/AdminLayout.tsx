@@ -5,6 +5,8 @@ import { useAuth } from '../contexts/AuthContext';
 import Logo from '../components/Logo';
 import { SyncIndicator, SyncBanner, SyncPanel } from '../components/admin/SyncStatus';
 import { getState } from '../lib/offline/engine';
+import { LiveToasts, LiveSettings, CountBadge } from '../components/admin/LiveNotifications';
+import { startLiveNotifications, stopLiveNotifications, useLiveNotifications } from '../lib/liveNotifications';
 
 const adminNav: { to: string; icon: typeof LayoutDashboard; label: string; adminOnly?: boolean }[] = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Tableau de bord' },
@@ -26,6 +28,20 @@ export default function AdminLayout() {
     try { return localStorage.getItem('admin_sidebar_open') !== 'false'; } catch { return true; }
   });
   const [syncPanel, setSyncPanel] = useState(false);
+  const { counts } = useLiveNotifications();
+  const badgeFor: Record<string, number> = {
+    '/admin/orders': counts.ordersPending,
+    '/admin/messages': counts.unreadMessages,
+  };
+  const liveTotal = counts.ordersPending + counts.unreadMessages;
+  const userId = user?.id;
+
+  // Live notifications: poll for new orders / messages while the admin is open
+  useEffect(() => {
+    if (!userId) return;
+    startLiveNotifications();
+    return () => stopLiveNotifications();
+  }, [userId]);
 
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
   useEffect(() => {
@@ -69,9 +85,12 @@ export default function AdminLayout() {
           onClick={() => setMenuOpen(o => !o)}
           aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
           className="icon-btn"
-          style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: '0.4rem' }}
+          style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', padding: '0.4rem', position: 'relative' }}
         >
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          {!menuOpen && liveTotal > 0 && (
+            <span style={{ position: 'absolute', top: '0.2rem', right: '0.2rem', width: '0.55rem', height: '0.55rem', borderRadius: '50%', background: 'var(--accent)' }} />
+          )}
         </button>
       </div>
 
@@ -143,11 +162,13 @@ export default function AdminLayout() {
             >
               <Icon size={16} />
               {label}
+              <CountBadge n={badgeFor[to] ?? 0} />
             </NavLink>
           ))}
         </nav>
 
         <div style={{ padding: '1rem 0.75rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+          <LiveSettings />
           <a
             href="/"
             target="_blank"
@@ -198,6 +219,7 @@ export default function AdminLayout() {
       </div>
 
       {syncPanel && <SyncPanel onClose={() => setSyncPanel(false)} />}
+      <LiveToasts />
     </div>
   );
 }

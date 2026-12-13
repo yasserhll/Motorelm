@@ -9,7 +9,7 @@
  *
  * Bump VERSION to force clients to drop old caches.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const SHELL = `motorelm-shell-${VERSION}`;
 const ASSETS = `motorelm-assets-${VERSION}`;
 const MEDIA = `motorelm-media-${VERSION}`;
@@ -137,4 +137,21 @@ self.addEventListener('fetch', event => {
   if (url.pathname.startsWith('/icons/') || url.pathname.startsWith('/favicon') || url.pathname === '/manifest.webmanifest') {
     event.respondWith(staleWhileRevalidate(request, SHELL, 60));
   }
+});
+
+// Admin live notifications (new order / message): clicking one opens the
+// matching admin page, reusing an open admin tab when there is one.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/admin/dashboard';
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const tab = tabs.find(c => new URL(c.url).pathname.startsWith('/admin'));
+    if (tab) {
+      await tab.focus();
+      if ('navigate' in tab) return tab.navigate(url);
+      return undefined;
+    }
+    return self.clients.openWindow(url);
+  })());
 });
