@@ -1,0 +1,47 @@
+name: Deploy to production (motorelm.com)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deploys at once; a newer push waits for the running one.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      # Hard-coded on purpose: this workflow can only ever target the new VPS.
+      DEPLOY_HOST: 189.105.63.226
+      DEPLOY_USER: motorelm
+    steps:
+      - name: Configure SSH (pinned host key)
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.MOTORELM_DEPLOY_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.MOTORELM_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          grep -q "^$DEPLOY_HOST " ~/.ssh/known_hosts || { echo "known_hosts does not pin $DEPLOY_HOST"; exit 1; }
+
+      - name: Deploy (runs /usr/local/bin/deploy-motorelm on the server)
+        run: |
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o BatchMode=yes -o ServerAliveInterval=30 \
+              "$DEPLOY_USER@$DEPLOY_HOST" deploy
+
+      - name: Public smoke test
+        run: |
+          for p in / /up /api/v1/categories; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://motorelm.com$p")
+            echo "$p -> $code"; [ "$code" = "200" ]
+          done
+
+      - name: Cleanup
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
