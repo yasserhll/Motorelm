@@ -8,6 +8,8 @@ import { getState } from '../lib/offline/engine';
 import SidebarTools from '../components/admin/SidebarTools';
 import { LiveToasts, CountBadge } from '../components/admin/LiveNotifications';
 import { startLiveNotifications, stopLiveNotifications, useLiveNotifications } from '../lib/liveNotifications';
+import { confirmDialog } from '../lib/dialog';
+import DialogHost from '../components/admin/DialogHost';
 
 const adminNav: { to: string; icon: typeof LayoutDashboard; label: string; adminOnly?: boolean }[] = [
   { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Tableau de bord' },
@@ -56,12 +58,12 @@ export default function AdminLayout() {
       // Some changes made offline haven't reached the server yet.
       const { pending, failed } = getState();
       const count = pending + failed.length;
-      const ok = confirm(
-        `${count} modification(s) n'ont pas encore été envoyées au serveur.\n\n`
-        + 'Si vous vous déconnectez maintenant, elles seront définitivement perdues.\n'
-        + 'Conseil : annulez, attendez le retour de la connexion, puis déconnectez-vous.\n\n'
-        + 'Se déconnecter quand même ?',
-      );
+      const ok = await confirmDialog({
+        title: 'Se déconnecter quand même ?',
+        message: `${count} modification(s) n'ont pas encore été envoyées au serveur. Si vous vous déconnectez maintenant, elles seront définitivement perdues.`,
+        detail: 'Conseil : annulez, attendez le retour de la connexion, puis déconnectez-vous.',
+        confirmLabel: 'Se déconnecter', tone: 'warning',
+      });
       if (!ok) return;
       await logout(true);
     }
@@ -206,6 +208,7 @@ export default function AdminLayout() {
 
       {syncPanel && <SyncPanel onClose={() => setSyncPanel(false)} />}
       <LiveToasts />
+      <DialogHost />
     </div>
   );
 }

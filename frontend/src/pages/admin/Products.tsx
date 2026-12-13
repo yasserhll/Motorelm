@@ -8,6 +8,7 @@ import Pagination from '../../components/admin/Pagination';
 import PendingBadge from '../../components/admin/PendingBadge';
 import { LOW_STOCK_THRESHOLD } from '../../lib/offline/queries';
 import { compressImages, MAX_UPLOAD_BYTES } from '../../lib/imageCompress';
+import { confirmDialog, notify, showError } from '../../lib/dialog';
 
 function formatPrice(p: number) {
   return new Intl.NumberFormat('fr-MA', { style: 'currency', currency: 'MAD', maximumFractionDigits: 0 }).format(p);
@@ -293,11 +294,17 @@ export default function AdminProducts() {
   const removeSpec = (index: number) => setSpecs(s => s.filter((_, i) => i !== index));
 
   const handleDelete = async (p: Product) => {
-    if (!confirm(`Supprimer le produit « ${p.name} » ?`)) return;
+    const ok = await confirmDialog({
+      title: 'Supprimer ce produit ?',
+      message: `« ${p.name} » sera définitivement supprimé, avec ses photos.`,
+      detail: 'Cette action est irréversible.',
+    });
+    if (!ok) return;
     try {
       await adminApi.deleteProduct(p.id);
+      notify('Produit supprimé.');
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err), 'Suppression impossible');
     }
     fetchProducts(true);
   };

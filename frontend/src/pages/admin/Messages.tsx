@@ -6,6 +6,7 @@ import type { ContactMessage, PaginatedResponse } from '../../types';
 import { useDataRefresh } from '../../hooks/useDataRefresh';
 import Pagination from '../../components/admin/Pagination';
 import PendingBadge from '../../components/admin/PendingBadge';
+import { confirmDialog, notify, showError } from '../../lib/dialog';
 
 const tabs = [
   { key: 'all', label: 'Tous' },
@@ -82,13 +83,20 @@ export default function AdminMessages() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Supprimer ce message ?')) return;
+    const msg = selected?.id === id ? selected : messages?.data.find(m => m.id === id);
+    const ok = await confirmDialog({
+      title: 'Supprimer ce message ?',
+      message: msg ? `Le message de ${msg.name}${msg.subject ? ` « ${msg.subject} »` : ''} sera définitivement supprimé.` : 'Ce message sera définitivement supprimé.',
+      detail: 'Cette action est irréversible.',
+    });
+    if (!ok) return;
+    if (selected?.id === id) closeDetail();   // the open message closes right away
     try {
       await adminApi.deleteMessage(id);
+      notify('Message supprimé.');
     } catch (err) {
-      alert((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'La suppression a échoué.');
+      void showError((err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'La suppression a échoué.', 'Suppression impossible');
     }
-    if (selected?.id === id) closeDetail();
     fetchMessages(true);
   };
 

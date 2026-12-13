@@ -6,6 +6,7 @@ import PendingBadge from '../../components/admin/PendingBadge';
 import { compressImages, MAX_UPLOAD_BYTES } from '../../lib/imageCompress';
 import { reportError } from '../../lib/errorReporter';
 import type { Category } from '../../types';
+import { confirmDialog, notify, showError } from '../../lib/dialog';
 
 const TYPE_LABELS: Record<string, string> = {
   electric_motor: 'Moto Électrique',
@@ -118,11 +119,19 @@ export default function AdminCategories() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Supprimer cette catégorie ?')) return;
+    const cat = categories.find(c => c.id === id);
+    const ok = await confirmDialog({
+      title: 'Supprimer cette catégorie ?',
+      message: cat ? `La catégorie « ${cat.name} » sera définitivement supprimée.` : 'Cette catégorie sera définitivement supprimée.',
+      detail: cat?.products_count ? `Elle contient ${cat.products_count} produit(s) : la suppression peut être refusée tant qu'ils y sont rattachés.` : 'Cette action est irréversible.',
+    });
+    if (!ok) return;
+    if (editing?.id === id) setShowModal(false);
     try {
       await adminApi.deleteCategory(id);
+      notify('Catégorie supprimée.');
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err), 'Suppression impossible');
     }
     fetch(true);
   };

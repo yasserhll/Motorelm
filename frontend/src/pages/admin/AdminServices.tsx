@@ -4,6 +4,7 @@ import { adminApi } from '../../lib/api';
 import { useDataRefresh } from '../../hooks/useDataRefresh';
 import PendingBadge from '../../components/admin/PendingBadge';
 import type { Service } from '../../types';
+import { confirmDialog, notify, showError } from '../../lib/dialog';
 
 const emptyForm = { title: '', description: '', icon: '', is_active: true, order: '0' };
 
@@ -68,11 +69,17 @@ export default function AdminServices() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Supprimer ce service ?')) return;
+    const ok = await confirmDialog({
+      title: 'Supprimer ce service ?',
+      message: 'Ce service sera retiré du site et définitivement supprimé.',
+      detail: 'Pour le masquer sans le supprimer, désactivez-le plutôt.',
+    });
+    if (!ok) return;
     try {
       await adminApi.deleteService(id);
+      notify('Service supprimé.');
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err), 'Suppression impossible');
     }
     fetch(true);
   };

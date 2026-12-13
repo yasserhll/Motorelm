@@ -1,5 +1,6 @@
 import { Cloud, CloudOff, RefreshCw, AlertTriangle, X, RotateCcw, Trash2, Clock } from 'lucide-react';
 import { useSyncState, syncNow, retryFailed, discardFailed, refreshSnapshot } from '../../lib/offline/engine';
+import { confirmDialog } from '../../lib/dialog';
 
 function timeAgo(ts: number | null): string {
   if (!ts) return 'jamais';
@@ -129,7 +130,7 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
                 </h4>
                 <div style={{ display: 'flex', gap: '0.4rem' }}>
                   <button style={smallBtn} onClick={() => retryFailed()}><RotateCcw size={12} /> Tout réessayer</button>
-                  <button style={smallBtn} onClick={() => { if (confirm('Abandonner toutes ces modifications ?')) void discardFailed(); }}><Trash2 size={12} /> Tout abandonner</button>
+                  <button style={smallBtn} onClick={() => { void confirmDialog({ title: 'Abandonner ces modifications ?', message: 'Les modifications refusées par le serveur seront définitivement abandonnées.', confirmLabel: 'Tout abandonner' }).then(ok => { if (ok) void discardFailed(); }); }}><Trash2 size={12} /> Tout abandonner</button>
                 </div>
               </div>
               <div style={{ border: '1px solid rgba(248,113,113,0.3)' }}>

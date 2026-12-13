@@ -7,6 +7,7 @@ import PendingBadge from '../../components/admin/PendingBadge';
 import { EXPIRING_SOON_DAYS } from '../../lib/offline/queries';
 import { adminApi } from '../../lib/api';
 import type { Warranty, Product, PaginatedResponse } from '../../types';
+import { confirmDialog, notify, showError } from '../../lib/dialog';
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -212,11 +213,18 @@ export default function AdminWarranties() {
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Supprimer cette garantie ?')) return;
+    const ok = await confirmDialog({
+      title: 'Supprimer cette garantie ?',
+      message: 'Cette garantie sera définitivement supprimée.',
+      detail: 'Cette action est irréversible. Pour garder une trace, utilisez plutôt « Annuler la garantie ».',
+    });
+    if (!ok) return;
+    if (detail?.id === id) setDetail(null);
     try {
       await adminApi.deleteWarranty(id);
+      notify('Garantie supprimée.');
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err), 'Suppression impossible');
     }
     fetchWarranties(true);
   };
@@ -236,7 +244,7 @@ export default function AdminWarranties() {
       setDetail(null);
       fetchWarranties(true);
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err));
     } finally { setVoiding(false); }
   };
 
@@ -244,7 +252,7 @@ export default function AdminWarranties() {
     try {
       await adminApi.restoreWarranty(id);
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err));
     }
     setDetail(null);
     fetchWarranties(true);

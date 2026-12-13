@@ -6,6 +6,7 @@ import { useDataRefresh } from '../../hooks/useDataRefresh';
 import { useSyncState } from '../../lib/offline/engine';
 import Pagination from '../../components/admin/Pagination';
 import type { AdminUser, PaginatedResponse } from '../../types';
+import { confirmDialog, notify, showError } from '../../lib/dialog';
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -111,18 +112,24 @@ export default function AdminUsers() {
       fetchUsers(true);
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      if (message) alert(message);
+      if (message) void showError(message);
     }
   };
 
   const handleDelete = async (u: AdminUser) => {
-    if (!confirm(`Supprimer le compte de ${u.name} ?`)) return;
+    const ok = await confirmDialog({
+      title: 'Supprimer ce compte ?',
+      message: `Le compte de ${u.name} (${u.email}) sera définitivement supprimé. Cette personne ne pourra plus se connecter.`,
+      detail: 'Pour bloquer l\'accès sans supprimer le compte, désactivez-le plutôt.',
+    });
+    if (!ok) return;
     try {
       await adminApi.deleteUser(u.id);
+      notify('Compte supprimé.');
       fetchUsers(true);
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      if (message) alert(message);
+      void showError(message ?? 'La suppression a échoué.', 'Suppression impossible');
     }
   };
 

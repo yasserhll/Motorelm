@@ -7,6 +7,7 @@ import type { Order, OrderStatus, PaginatedResponse } from '../../types';
 import { useDataRefresh } from '../../hooks/useDataRefresh';
 import Pagination from '../../components/admin/Pagination';
 import PendingBadge from '../../components/admin/PendingBadge';
+import { confirmDialog, notify, showError } from '../../lib/dialog';
 
 function formatDateTime(v: string) {
   return new Date(v).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -100,14 +101,19 @@ export default function AdminOrders() {
 
   const changeStatus = async (s: OrderStatus) => {
     if (!selected || s === selected.status) return;
-    if (s === 'cancelled' && !confirm(`Annuler la commande ${selected.reference} ?${selected.stock_applied ? '\n\nLe stock des produits sera remis à jour.' : ''}`)) return;
+    if (s === 'cancelled' && !(await confirmDialog({
+      title: 'Annuler cette commande ?',
+      message: `La commande ${selected.reference} passera au statut « Annulée ».`,
+      detail: selected.stock_applied ? 'Le stock des produits sera remis à jour.' : undefined,
+      confirmLabel: 'Annuler la commande', cancelLabel: 'Retour', tone: 'warning',
+    }))) return;
     setBusy(true);
     try {
       const r = await adminApi.updateOrder(selected.id, { status: s });
       setSelected(cur => cur ? { ...cur, ...(r.data as Partial<Order>), status: s } : cur);
       fetchOrders(true);
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err));
     } finally {
       setBusy(false);
     }
@@ -121,20 +127,26 @@ export default function AdminOrders() {
       setSelected(cur => cur ? { ...cur, admin_notes: notes || null } : cur);
       fetchOrders(true);
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err));
     } finally {
       setBusy(false);
     }
   };
 
   const handleDelete = async (o: Order) => {
-    if (!confirm(`Supprimer définitivement la commande ${o.reference} ?`)) return;
+    const ok = await confirmDialog({
+      title: 'Supprimer cette commande ?',
+      message: `La commande ${o.reference}${o.customer_name ? ` de ${o.customer_name}` : ''} sera définitivement supprimée.`,
+      detail: 'Cette action est irréversible. Pour garder une trace, utilisez plutôt le statut « Annulée ».',
+    });
+    if (!ok) return;
+    if (selected?.id === o.id) close();   // the open order closes right away
     try {
       await adminApi.deleteOrder(o.id);
+      notify('Commande supprimée.');
     } catch (err) {
-      alert(apiError(err));
+      void showError(apiError(err), 'Suppression impossible');
     }
-    if (selected?.id === o.id) close();
     fetchOrders(true);
   };
 
