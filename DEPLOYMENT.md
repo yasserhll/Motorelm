@@ -239,3 +239,10 @@ Ces commits existent sur le serveur (`git log origin/main..HEAD`) et en patchs d
 - Secours : `version.json` est revérifié toutes les 5 min et au retour sur l'onglet.
 - Le timer `motorelm-autodeploy` vérifie GitHub toutes les **30 s**. Délai total entre un push et le bandeau : environ 30 s + la durée du build (environ 15 s).
 - Diagnostic : `systemctl status motorelm-version-events`, `journalctl -u motorelm-version-events -n 20`, `curl -s http://127.0.0.1:8090/events/version/health`.
+
+## 20. Protection des données lors des déploiements
+
+- **Sauvegarde obligatoire et vérifiée** avant chaque déploiement (`deploy-motorelm`, y compris automatique) et avant chaque retour arrière (`--rollback`) : base de données et photos/fichiers. La sauvegarde est contrôlée (dump lisible, table `orders` présente, archive des fichiers lisible). Si elle échoue, l'opération est annulée **sans rien modifier**.
+- Fichiers créés : `/var/backups/motorelm/db/motorelm_predeploy_*.sql.gz` (ou `prerollback_*`) et `/var/backups/motorelm/files/uploads_predeploy_*.tar.gz`.
+- Migrations : seulement vers l'avant (`migrate --force`). Une migration dont `up()` supprime des données (drop, truncate, delete…) bloque le déploiement, sauf avec `ALLOW_DESTRUCTIVE_MIGRATION=1` et un accord explicite.
+- Un retour arrière ne restaure que le code, jamais la base de données ni les fichiers envoyés.
