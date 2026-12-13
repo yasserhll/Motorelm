@@ -9,7 +9,7 @@
  *
  * Bump VERSION to force clients to drop old caches.
  */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const SHELL = `motorelm-shell-${VERSION}`;
 const ASSETS = `motorelm-assets-${VERSION}`;
 const MEDIA = `motorelm-media-${VERSION}`;
@@ -157,15 +157,15 @@ self.addEventListener('notificationclick', event => {
 });
 
 // Web Push from the server (new order / message), delivered even when the app
-// is closed. If an admin tab is focused, it shows the in-app alert instead.
+// is closed.
 self.addEventListener('push', event => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
   event.waitUntil((async () => {
     const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     tabs.forEach(c => c.postMessage({ type: 'admin-push', tag: d.tag }));
-    const focusedAdmin = tabs.some(c => c.focused && c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith('/admin'));
-    if (focusedAdmin) return;
+    // Always show it: on phones the user expects it in the notification bar,
+    // even with the app open (the in-app alert is shown in addition).
     await self.registration.showNotification(d.title || 'MOTORELM', {
       body: d.body || '',
       icon: '/icons/icon-192.png',
