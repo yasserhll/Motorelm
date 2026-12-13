@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { CartProvider } from './contexts/CartContext';
 import ScrollToTop from './components/ScrollToTop';
 import RouteTitle from './components/RouteTitle';
+import UpdateBanner from './components/UpdateBanner';
 
 // Layouts
 import PublicLayout from './layouts/PublicLayout';
@@ -60,6 +61,7 @@ export default function App() {
         <CartProvider>
         <ScrollToTop />
         <RouteTitle />
+        <UpdateBanner />
         <Routes>
           {/* Public */}
           <Route element={<PublicLayout />}>
