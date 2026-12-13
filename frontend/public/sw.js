@@ -9,7 +9,7 @@
  *
  * Bump VERSION to force clients to drop old caches.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = `motorelm-shell-${VERSION}`;
 const ASSETS = `motorelm-assets-${VERSION}`;
 const MEDIA = `motorelm-media-${VERSION}`;

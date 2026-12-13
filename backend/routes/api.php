@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ServiceController;
+use App\Http\Controllers\Api\SitemapController;
 use Illuminate\Support\Facades\Route;
 
 // ─── Public API ────────────────────────────────────────────────────────────────
@@ -34,6 +35,9 @@ Route::prefix('v1')->middleware(['throttle:60,1,public'])->group(function () {
         ->middleware('throttle:20,10,devis');
 
     Route::get('/services', [ServiceController::class, 'index']);
+
+    // Search engines: https://motorelm.com/sitemap.xml is mapped here by Nginx
+    Route::get('/sitemap.xml', [SitemapController::class, 'index']);
 
     // Contact: strict rate limit — 5 messages per 10 minutes per IP (anti-spam)
     Route::post('/contact', [ContactController::class, 'store'])

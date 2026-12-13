@@ -5,6 +5,46 @@ import { useNavigate } from 'react-router-dom';
 import { useCart } from '../contexts/CartContext';
 import { publicApi } from '../lib/api';
 import type { Product } from '../types';
+import { ORIGIN, setCanonical, setDescription } from '../lib/seo';
+
+/** SEO: meta description, canonical URL and schema.org Product data for Google. */
+function applyProductSeo(p: Product) {
+  const brand = [p.brand, p.model, p.year].filter(Boolean).join(' ');
+  const desc = (p.description ?? '').replace(/\s+/g, ' ').trim();
+  setDescription(
+    `${p.name}${brand ? ` (${brand})` : ''} à ${Math.round(p.price)} MAD chez MOTORELM Ben Guerir. ${desc}`.slice(0, 300).trim()
+  );
+  setCanonical(`/products/${p.slug}`);
+  const image = p.image_url ?? p.image_urls?.[0];
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.name,
+    description: desc || undefined,
+    image: image ? [ORIGIN + image] : undefined,
+    sku: String(p.id),
+    brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined,
+    model: p.model ?? undefined,
+    category: p.category?.name,
+    offers: {
+      '@type': 'Offer',
+      url: `${ORIGIN}/products/${p.slug}`,
+      priceCurrency: 'MAD',
+      price: Number(p.price).toFixed(2),
+      availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      itemCondition: 'https://schema.org/NewCondition',
+      seller: { '@id': `${ORIGIN}/#business` },
+    },
+  };
+  let el = document.getElementById('product-jsonld');
+  if (!el) {
+    el = document.createElement('script');
+    el.id = 'product-jsonld';
+    el.setAttribute('type', 'application/ld+json');
+    document.head.appendChild(el);
+  }
+  el.textContent = JSON.stringify(data);
+}
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('fr-MA', { style: 'currency', currency: 'MAD', maximumFractionDigits: 0 }).format(price);
@@ -27,11 +67,14 @@ export default function ProductDetail() {
       .then(r => {
         setProduct(r.data);
         setActiveImage(r.data.image_url ?? r.data.image_urls?.[0] ?? null);
-        document.title = `${r.data.name} · MOTORELM`;
+        document.title = `${r.data.name} · MOTORELM Ben Guerir`;
+        applyProductSeo(r.data);
       })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
   }, [slug]);
+
+  useEffect(() => () => { document.getElementById('product-jsonld')?.remove(); }, []);
 
   if (loading) {
     return (
