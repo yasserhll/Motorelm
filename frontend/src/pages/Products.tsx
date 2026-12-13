@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Zap, Search, Filter, ChevronLeft, ChevronRight, X, ArrowUpDown } from 'lucide-react';
 import { publicApi } from '../lib/api';
@@ -26,7 +26,15 @@ export default function Products() {
   const [searchInput, setSearchInput] = useState(search);
   useEffect(() => { setSearchInput(search); }, [search]);
 
-  const fetchProducts = useCallback(() => {
+  useEffect(() => {
+    publicApi.getCategories().then(r => setCategories(r.data)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    // Responses can arrive out of order (slow network, quick filter clicks):
+    // ignore any answer to a request whose filters are no longer current,
+    // otherwise an older unfiltered list could overwrite the filtered one.
+    let stale = false;
     setLoading(true);
     const params: Record<string, unknown> = { page };
     if (category) params.category = category;
@@ -35,18 +43,11 @@ export default function Products() {
     if (sort) params.sort = sort;
 
     publicApi.getProducts(params)
-      .then(r => setProducts(r.data))
+      .then(r => { if (!stale) setProducts(r.data); })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => { if (!stale) setLoading(false); });
+    return () => { stale = true; };
   }, [category, type, search, sort, page]);
-
-  useEffect(() => {
-    publicApi.getCategories().then(r => setCategories(r.data)).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
 
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);

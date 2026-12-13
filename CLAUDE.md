@@ -37,7 +37,7 @@ The frontend has no test runner. The backend tests in `tests/` are still only th
 ## Architecture
 
 **API surface** (`backend/routes/api.php`, prefixed with `/api`):
-- `/api/v1/*`: public, read-only endpoints. They are rate-limited (60/min overall, with tighter limits on `/contact` and on the `/products/{slug}/devis` PDF route) and handled by `App\Http\Controllers\Api\*`. Public queries always filter on `is_available` / `is_active`. Slug route params are regex-constrained.
+- `/api/v1/*`: public, read-only endpoints. They are rate-limited (60/min overall, with tighter limits on `/contact` and on the `/products/{slug}/devis` PDF route) and handled by `App\Http\Controllers\Api\*`. Every `throttle:` needs its own third argument (a prefix, e.g. `throttle:5,10,contact`): without one, Laravel keys all anonymous limits on the same `domain|ip` counter, so browsing the catalogue would use up the contact/login/order quotas (tested in `tests/Feature/RateLimitTest.php`). Public queries always filter on `is_available` / `is_active`. Slug route params are regex-constrained.
 - `/api/admin/*`: handled by `App\Http\Controllers\Admin\*` behind `auth:sanctum` + `active` + `idempotent`. The `/users` resource also requires the `admin` middleware.
 - `Middleware\Idempotency`: write requests carrying an `Idempotency-Key` header are applied once; replays return the stored response (cache store, 72h). The offline sync relies on this to retry safely on weak connections.
 - The `Api` and `Admin` folders contain controllers with the same names (e.g. two `ProductController`s). `api.php` imports the admin ones with `Admin…Controller` aliases.
@@ -63,7 +63,7 @@ The frontend has no test runner. The backend tests in `tests/` are still only th
 
 **Orders (cash on delivery)**:
 - The public cart lives in `contexts/CartContext.tsx` and is stored in localStorage. `pages/Cart.tsx` handles the cart, checkout and confirmation steps.
-- `POST /api/v1/orders` (`Api\OrderController`) recomputes prices, availability and stock from the DB. It never trusts the client cart. The route is `throttle:10,10` + `idempotent`, and the client sends a stable `Idempotency-Key` per checkout.
+- `POST /api/v1/orders` (`Api\OrderController`) recomputes prices, availability and stock from the DB. It never trusts the client cart. The route is `throttle:10,10,orders` + `idempotent`, and the client sends a stable `Idempotency-Key` per checkout.
 - Admin: `Admin\OrderController` and `pages/admin/Orders.tsx`. `Order::changeStatus()` subtracts stock when the order enters `confirmed`/`shipped`/`delivered` and gives it back on `pending`/`cancelled`/delete. `stock_applied` guarantees this happens exactly once.
 - The status list lives in `Order::STATUSES` and is mirrored in `src/lib/orders.ts`.
 - `order_items` snapshots the name and price, so deleting a product keeps the order history.

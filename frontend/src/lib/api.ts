@@ -4,7 +4,7 @@ import {
   computeStats, queryMessages, queryOrders, queryProducts, queryUsers, queryWarranties, sortByOrder,
   type OpBody, type Resource,
 } from './offline/queries';
-import { session } from './http';
+import { isNetworkError, session } from './http';
 
 export default http;
 
@@ -152,6 +152,34 @@ export const adminApi = {
       resource: 'warranties', action: 'void', targetId: id, method: 'POST', path: '/admin/warranties/{id}/void',
       body: json({ reason }), label: `Annulation de la garantie ${nameOf('warranties', id)}`,
     }),
+  /**
+   * Excel (.xlsx) copy of the warranties, saved to the computer — with no
+   * filter, every warranty. Online only: the file is built from the server's
+   * database, so changes still waiting to sync would be missing from it.
+   */
+  exportWarranties: async (params?: Params): Promise<void> => {
+    if (offline.hasUnsyncedWork()) {
+      throw new offline.OfflineError("Des modifications ne sont pas encore synchronisées. Attendez la fin de la synchronisation avant d'exporter.");
+    }
+    let res;
+    try {
+      res = await http.get<Blob>('/admin/warranties/export', { params, responseType: 'blob', timeout: 120_000 });
+    } catch (e) {
+      if (isNetworkError(e)) throw new offline.OfflineError("L'export Excel nécessite une connexion au serveur.");
+      throw new offline.OfflineError("L'export a échoué. Réessayez.");
+    }
+    const disposition = String(res.headers['content-disposition'] ?? '');
+    const name = /filename="?([^";]+)"?/.exec(disposition)?.[1]
+      ?? `garanties-motorelm-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
   restoreWarranty: (id: number) =>
     offline.write({
       resource: 'warranties', action: 'restore', targetId: id, method: 'POST', path: '/admin/warranties/{id}/restore',

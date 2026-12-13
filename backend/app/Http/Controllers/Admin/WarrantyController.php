@@ -4,8 +4,21 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Warranty;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Border;
+use OpenSpout\Common\Entity\Style\BorderPart;
+use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
+use OpenSpout\Common\Entity\Style\Color;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\AutoFilter;
+use OpenSpout\Writer\XLSX\Entity\SheetView;
+use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class WarrantyController extends Controller
 {
@@ -18,7 +31,19 @@ class WarrantyController extends Controller
             'per_page' => 'nullable|integer|min:1|max:1000',
         ]);
 
-        $warranties = Warranty::with('product', 'voidedByUser')
+        $warranties = $this->filtered($request)
+            ->paginate($request->integer('per_page', 15));
+
+        return response()->json($warranties);
+    }
+
+    /**
+     * Shared by index() and export() so the Excel file always matches the list.
+     * Mirrored offline in frontend/src/lib/offline/queries.ts (queryWarranties).
+     */
+    private function filtered(Request $request): Builder
+    {
+        return Warranty::with('product', 'voidedByUser')
             ->when($request->search, function ($q) use ($request) {
                 $term = '%' . $request->search . '%';
                 $q->where(function ($q) use ($term) {
@@ -35,10 +60,96 @@ class WarrantyController extends Controller
             ->when($request->status === 'expired', fn($q) => $q->where('is_voided', false)->where('warranty_end_date', '<', now()->startOfDay()))
             ->when($request->status === 'voided', fn($q) => $q->where('is_voided', true))
             ->orderByDesc('warranty_end_date')
-            ->orderByDesc('id')
-            ->paginate($request->integer('per_page', 15));
+            ->orderByDesc('id');
+    }
 
-        return response()->json($warranties);
+    /**
+     * Excel (.xlsx) export of the warranties — with no filter, every warranty
+     * in the database. Lets the shop keep a copy of its customers' warranties
+     * on its own computer. Same filters as index(), no pagination.
+     */
+    public function export(Request $request): BinaryFileResponse
+    {
+        $request->validate([
+            'search' => 'nullable|string|max:100',
+            'status' => 'nullable|in:active,expiring,expired,voided',
+        ]);
+
+        $path = tempnam(sys_get_temp_dir(), 'garanties');
+        $writer = new XlsxWriter();
+        $writer->openToFile($path);
+
+        $sheet = $writer->getCurrentSheet();
+        $sheet->setName('Garanties');
+        $sheet->setSheetView((new SheetView())->setFreezeRow(2));
+        foreach ([8, 28, 16, 30, 18, 22, 13, 13, 18, 14, 40, 40, 18, 20, 18] as $i => $width) {
+            $sheet->setColumnWidth($width, $i + 1);
+        }
+
+        // Thin border on every cell so the sheet reads as a real table
+        $line = fn (string $side) => new BorderPart($side, 'A6A6A6', Border::WIDTH_THIN, Border::STYLE_SOLID);
+        $border = new Border($line(Border::LEFT), $line(Border::RIGHT), $line(Border::TOP), $line(Border::BOTTOM));
+        $cell = fn () => (new Style())->setBorder($border)->setCellVerticalAlignment(CellVerticalAlignment::TOP);
+
+        $header = $cell()->setFontBold()->setFontColor(Color::WHITE)->setBackgroundColor('1F7A0E')
+            ->setCellVerticalAlignment(CellVerticalAlignment::CENTER);
+        $plain = $cell();
+        $date = $cell()->setFormat('dd/mm/yyyy');
+        $dateTime = $cell()->setFormat('dd/mm/yyyy hh:mm');
+        $wrap = $cell()->setShouldWrapText();
+        // Always a plain text cell: Cell::fromValue() would turn a value that
+        // starts with "=" into a live Excel formula (formula injection).
+        $text = fn (string $value, ?Style $style = null): Cell => new StringCell($value, $style ?? $plain);
+
+        // Excel filter buttons on the header row
+        $count = $this->filtered($request)->count();
+        $sheet->setAutoFilter(new AutoFilter(0, 1, 14, $count + 1));
+
+        $writer->addRow(Row::fromValues([
+            'N°', 'Client', 'Téléphone', 'Produit', 'Référence', 'N° de châssis',
+            'Début', 'Fin', 'Statut', 'Jours restants', 'Notes',
+            "Motif d'annulation", 'Annulée le', 'Annulée par', 'Créée le',
+        ], $header));
+
+        $labels = ['active' => 'Sous garantie', 'expired' => 'Expirée', 'voided' => 'Annulée'];
+        $today = now()->startOfDay();
+
+        // chunk(): constant memory even with thousands of warranties
+        $this->filtered($request)->chunk(500, function ($warranties) use ($writer, $labels, $today, $plain, $date, $dateTime, $wrap, $text) {
+            foreach ($warranties as $w) {
+                $end = $w->warranty_end_date;
+                $status = $labels[$w->status];
+                if ($w->status === 'active' && $end->lte($today->copy()->addDays(Warranty::EXPIRING_SOON_DAYS))) {
+                    $status = 'Expire bientôt';
+                }
+
+                $writer->addRow(new Row([
+                    Cell::fromValue($w->id, $plain),
+                    $text($w->client_name),
+                    $text((string) $w->client_phone),
+                    $text($w->product?->name ?? '(produit supprimé)'),
+                    $text($w->reference),
+                    $text($w->chassis_number),
+                    Cell::fromValue($w->warranty_start_date?->toDateTimeImmutable(), $date),
+                    Cell::fromValue($end?->toDateTimeImmutable(), $date),
+                    $text($status),
+                    Cell::fromValue($w->status === 'active' ? (int) $today->diffInDays($end) : null, $plain),
+                    $text((string) $w->notes, $wrap),
+                    $text((string) $w->voided_reason, $wrap),
+                    Cell::fromValue($w->voided_at?->toDateTimeImmutable(), $dateTime),
+                    $text((string) $w->voidedByUser?->name),
+                    Cell::fromValue($w->created_at?->toDateTimeImmutable(), $dateTime),
+                ]));
+            }
+        });
+
+        $writer->close();
+
+        return response()
+            ->download($path, 'garanties-motorelm-' . now()->format('Y-m-d') . '.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])
+            ->deleteFileAfterSend();
     }
 
     public function store(Request $request): JsonResponse

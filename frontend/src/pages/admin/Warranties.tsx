@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Pencil, Trash2, Eye, X, Search, ShieldCheck, ShieldX, ShieldOff, RotateCcw, ShieldAlert } from 'lucide-react';
+import { Plus, Pencil, Trash2, Eye, X, Search, ShieldCheck, ShieldX, ShieldOff, RotateCcw, ShieldAlert, FileSpreadsheet } from 'lucide-react';
 import { useDataRefresh } from '../../hooks/useDataRefresh';
 import Pagination from '../../components/admin/Pagination';
 import PendingBadge from '../../components/admin/PendingBadge';
@@ -111,6 +111,8 @@ export default function AdminWarranties() {
   const [voidTarget, setVoidTarget] = useState<Warranty | null>(null);
   const [voidReason, setVoidReason] = useState('');
   const [voiding, setVoiding] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
 
   const fetchWarranties = useCallback((silent?: boolean) => {
     if (!silent) setLoading(true);
@@ -134,6 +136,22 @@ export default function AdminWarranties() {
   }, []);
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
   useDataRefresh(useCallback((silent?: boolean) => { fetchWarranties(silent); fetchProducts(); }, [fetchWarranties, fetchProducts]));
+
+  // Same filters as the list: with "Tous" and no search, the file holds every warranty.
+  const handleExport = async () => {
+    setExporting(true);
+    setExportError('');
+    try {
+      await adminApi.exportWarranties({
+        search: search || undefined,
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+      });
+    } catch (err) {
+      setExportError(apiError(err));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const openCreate = useCallback(() => {
     setEditing(null);
@@ -266,10 +284,25 @@ export default function AdminWarranties() {
           <h1 className="display-lg" style={{ color: 'var(--text)' }}>Garanties</h1>
           <p style={{ fontSize: '0.85rem', color: 'var(--dim)', marginTop: '0.35rem' }}>{warranties?.total ?? 0} garantie(s) au total</p>
         </div>
-        <button onClick={openCreate} className="btn-primary">
-          <Plus size={14} /> Ajouter une garantie
-        </button>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            onClick={handleExport}
+            disabled={exporting}
+            className="btn-outline"
+            title={statusFilter === 'all' && !search ? 'Télécharger toutes les garanties (fichier Excel)' : 'Télécharger les garanties affichées (filtre actif)'}
+          >
+            <FileSpreadsheet size={14} /> {exporting ? 'Export en cours…' : 'Exporter Excel'}
+          </button>
+          <button onClick={openCreate} className="btn-primary">
+            <Plus size={14} /> Ajouter une garantie
+          </button>
+        </div>
       </div>
+      {exportError && (
+        <div role="alert" style={{ marginBottom: '1.25rem', padding: '0.7rem 0.9rem', fontSize: '0.8rem', background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.3)', color: '#f87171' }}>
+          {exportError}
+        </div>
+      )}
 
       {/* Search + status filter */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.25rem' }}>
