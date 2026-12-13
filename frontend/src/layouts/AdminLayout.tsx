@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import Logo from '../components/Logo';
 import { SyncIndicator, SyncBanner, SyncPanel } from '../components/admin/SyncStatus';
 import { getState } from '../lib/offline/engine';
+import InstallApp from '../components/admin/InstallApp';
 import { LiveToasts, LiveSettings, CountBadge } from '../components/admin/LiveNotifications';
 import { startLiveNotifications, stopLiveNotifications, useLiveNotifications } from '../lib/liveNotifications';
 
@@ -168,6 +169,7 @@ export default function AdminLayout() {
         </nav>
 
         <div style={{ padding: '1rem 0.75rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
+          <InstallApp />
           <LiveSettings />
           <a
             href="/"

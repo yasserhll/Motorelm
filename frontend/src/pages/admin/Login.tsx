@@ -4,9 +4,10 @@ import { WifiOff } from 'lucide-react';
 import { isNetworkError } from '../../lib/http';
 import { useAuth } from '../../contexts/AuthContext';
 import Logo from '../../components/Logo';
+import InstallApp from '../../components/admin/InstallApp';
 
 export default function AdminLogin() {
-  const [email, setEmail] = useState('admin@motorelm.ma');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -126,6 +127,7 @@ export default function AdminLogin() {
               {loading ? 'Connexion...' : 'Se connecter'}
             </button>
           </form>
+          <InstallApp variant="card" />
         </div>
       </div>
     </div>
