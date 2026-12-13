@@ -96,6 +96,7 @@ Toujours tester avant de recharger : `nginx -t && systemctl reload nginx`.
 | MX | @ | `0 .` (null MX, inchangé) | 3600 |
 | TXT | @ | `v=spf1 -all` (inchangé) | 3600 |
 | TXT | _dmarc | `v=DMARC1; p=reject` (inchangé) | 3600 |
+| TXT | @ | `google-site-verification=…` (Google Search Console, ajouté le 2026-12-13) | 3600 |
 
 Avant la modification, l'enregistrement A @ pointait vers `2.57.91.91` (parking Hostinger). La zone d'origine est sauvegardée dans `/var/backups/motorelm/config/dns-zone-motorelm.com-before-2026-12-13.json`. Il n'y a pas d'AAAA.
 
