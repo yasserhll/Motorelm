@@ -230,3 +230,12 @@ Ces commits existent sur le serveur (`git log origin/main..HEAD`) et en patchs d
 - Sur chaque appareil : menu admin → « Activer les notifications » → « Tester ». Sur iPhone : Safari → Partager → « Sur l'écran d'accueil » (iOS 16.4 ou plus), puis activer depuis l'application installée.
 - À la déconnexion, l'appareil est désabonné. Les appareils morts (codes 404/410) sont supprimés automatiquement.
 - Diagnostic : `grep "Web Push" backend/storage/logs/laravel-*.log`, `mysql -e "select user_id,user_agent,last_success_at from motorelm.push_subscriptions"`.
+
+## 19. Bandeau « Nouvelle version disponible » (instantané)
+
+- Chaque build reçoit un identifiant unique (compilé dans le JS et publié dans `dist/version.json`, jamais mis en cache).
+- Service `motorelm-version-events` : un petit serveur Node (`/usr/local/lib/motorelm/version-events.mjs`, utilisateur `motorelm`, 127.0.0.1:8090, 128 Mo max, redémarrage automatique). Il surveille `version.json` toutes les 0,5 s et prévient instantanément toutes les pages ouvertes via Server-Sent Events, sur `https://motorelm.com/events/version` (proxy Nginx sans buffering).
+- La page affiche alors en bas un bandeau avec le bouton « Mettre à jour maintenant » et un compte à rebours de 5 s (cercle et barre), puis se met à jour seule. Le compte à rebours se met en pause pendant une saisie. Le bandeau ne s'affiche qu'une fois par version, sans boucle. Le rechargement supprime la page gardée en cache par le service worker.
+- Secours : `version.json` est revérifié toutes les 5 min et au retour sur l'onglet.
+- Le timer `motorelm-autodeploy` vérifie GitHub toutes les **30 s**. Délai total entre un push et le bandeau : environ 30 s + la durée du build (environ 15 s).
+- Diagnostic : `systemctl status motorelm-version-events`, `journalctl -u motorelm-version-events -n 20`, `curl -s http://127.0.0.1:8090/events/version/health`.
